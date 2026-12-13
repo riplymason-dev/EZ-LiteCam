@@ -1,0 +1,45 @@
+name: build-and-selftest
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Publish
+        shell: pwsh
+        run: dotnet publish src/EZLITECAM/EZLITECAM.csproj -c Release -r win-x64 --self-contained true -p:DebugType=none -o dist/app
+      - name: FFmpeg
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip -OutFile ff.zip
+          Expand-Archive ff.zip -DestinationPath ff
+          Copy-Item (Get-ChildItem ff -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName dist/app/
+          Copy-Item (Get-ChildItem ff -Recurse -Filter LICENSE.txt | Select-Object -First 1).FullName dist/app/LICENSE-ffmpeg.txt
+          Copy-Item installer/license.txt dist/app/license.txt
+      - name: Self-test (real screen capture)
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist/app/EZLITECAM.exe -ArgumentList '--selftest', "$PWD\selftest" -PassThru -Wait
+          Get-Content selftest/selftest.txt
+          Write-Host "exit code $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { Get-Content selftest/ezlitecam.log -Tail 200; exit 1 }
+      - name: Installer
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /V2 /DVERSION=1.0.2 /DSRCDIR=../dist/app installer/ezlitecam.nsi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selftest
+          path: selftest/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: dist/*.exe

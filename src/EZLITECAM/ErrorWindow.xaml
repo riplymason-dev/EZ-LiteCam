@@ -1,0 +1,24 @@
+<Window x:Class="EzLiteCam.ErrorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="EZ Lite Cam — ошибка" Width="620" SizeToContent="Height" MaxHeight="640" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" Background="{StaticResource Bg}" FontFamily="Segoe UI" FontSize="13"
+        Icon="pack://application:,,,/Assets/ezlitecam.ico">
+    <StackPanel Margin="22,18">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+            <Ellipse Width="26" Height="26" Fill="{StaticResource Rec}"/>
+            <TextBlock x:Name="Header" Text="Что-то пошло не так" FontSize="17" FontWeight="SemiBold" Margin="12,0,0,0" VerticalAlignment="Center"/>
+        </StackPanel>
+        <TextBox x:Name="Body" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="360" VerticalScrollBarVisibility="Auto"
+                 FontFamily="Consolas" FontSize="12" VerticalContentAlignment="Top"/>
+        <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,10,0,14"
+                   Text="Нажмите «Скопировать отчёт» и вставьте его в сообщение разработчику — так ошибку получится быстро исправить."/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Скопировать отчёт" Style="{StaticResource AccentButton}" Click="OnCopy" Margin="0,0,8,0"
+                    ToolTip="Копирует текст ошибки и журнал работы программы в буфер обмена."/>
+            <Button Content="Открыть журнал" Click="OnOpenLog" Margin="0,0,8,0"/>
+            <Button Content="Закрыть" Click="OnClose" IsDefault="True" IsCancel="True" MinWidth="90"/>
+        </StackPanel>
+        <TextBlock x:Name="Copied" Text="Скопировано ✓" Foreground="{StaticResource Accent}" HorizontalAlignment="Right" Margin="0,8,0,0" Visibility="Collapsed"/>
+    </StackPanel>
+</Window>

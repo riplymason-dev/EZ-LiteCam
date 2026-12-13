@@ -1,0 +1,271 @@
+using System.IO;
+using NAudio.CoreAudioApi;
+using NAudio.Wave;
+
+namespace EzLiteCam;
+
+public sealed record AudioDeviceItem(string? Id, string Name)
+{
+    public override string ToString() => Name;
+}
+
+public static class AudioDevices
+{
+    public static List<AudioDeviceItem> List(DataFlow flow)
+    {
+        var result = new List<AudioDeviceItem> { new(null, "Устройство по умолчанию") };
+        try
+        {
+            using var en = new MMDeviceEnumerator();
+            foreach (var d in en.EnumerateAudioEndPoints(flow, DeviceState.Active))
+            {
+                try { result.Add(new AudioDeviceItem(d.ID, d.FriendlyName)); } catch { }
+            }
+        }
+        catch { }
+        return result;
+    }
+
+    public static MMDevice? Get(string? id, DataFlow flow)
+    {
+        try
+        {
+            using var en = new MMDeviceEnumerator();
+            if (!string.IsNullOrEmpty(id))
+            {
+                try { return en.GetDevice(id); } catch { /* устройство отключено — берём по умолчанию */ }
+            }
+            return en.GetDefaultAudioEndpoint(flow, flow == DataFlow.Capture ? Role.Console : Role.Multimedia);
+        }
+        catch { return null; }
+    }
+}
+
+/// <summary>
+/// Захват звука через WASAPI (микрофон или «звук компьютера» через loopback) в сырой PCM-файл.
+/// Сырой формат не ограничен 4 ГБ и не портится при аварийном завершении.
+/// </summary>
+public sealed class AudioCapture : IDisposable
+{
+    private static readonly Guid FloatGuid = new("00000003-0000-0010-8000-00aa00389b71");
+    private readonly WasapiCapture _capture;
+    private readonly WasapiOut? _silence;   // держит loopback «живым», когда ничего не играет
+    private readonly FileStream _file;
+    private readonly object _lock = new();
+    private readonly double _volume;
+    private DateTime? _startUtc;
+    private volatile bool _paused;
+    private bool _stopped;
+    private long _position; // байт с начала захвата, включая паузы и вставленную тишину
+
+    public string FilePath { get; }
+    public string? ExtraFilter { get; set; }
+    public float Level { get; private set; }  // 0..1, для индикатора
+    public Exception? Error { get; private set; }
+    public long BytesWritten { get; private set; }
+
+    public bool Paused { get => _paused; set => _paused = value; }
+
+    private AudioCapture(WasapiCapture capture, WasapiOut? silence, string path, double volume)
+    {
+        _capture = capture;
+        _silence = silence;
+        _volume = volume;
+        FilePath = path;
+        _file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read, 1 << 16);
+        _capture.DataAvailable += OnData;
+        _capture.RecordingStopped += (_, e) => { Error ??= e.Exception; };
+    }
+
+    public static AudioCapture CreateMicrophone(string? deviceId, string path, double volume)
+    {
+        var dev = AudioDevices.Get(deviceId, DataFlow.Capture) ?? throw new InvalidOperationException("Микрофон не найден.");
+        var cap = new WasapiCapture(dev, true, 50);
+        return new AudioCapture(cap, null, path, volume);
+    }
+
+    public static AudioCapture CreateLoopback(string? deviceId, string path, double volume)
+    {
+        var dev = AudioDevices.Get(deviceId, DataFlow.Render) ?? throw new InvalidOperationException("Устройство воспроизведения не найдено.");
+        var cap = new WasapiLoopbackCapture(dev);
+        WasapiOut? silence = null;
+        try
+        {
+            var dev2 = AudioDevices.Get(deviceId, DataFlow.Render)!;
+            silence = new WasapiOut(dev2, AudioClientShareMode.Shared, true, 100);
+            var mix = dev2.AudioClient.MixFormat;
+            silence.Init(new SilenceProvider(WaveFormat.CreateIeeeFloatWaveFormat(mix.SampleRate, mix.Channels)));
+        }
+        catch { silence = null; }
+        return new AudioCapture(cap, silence, path, volume);
+    }
+
+    public void Start()
+    {
+        try { _silence?.Play(); } catch { }
+        _capture.StartRecording();
+    }
+
+    private void OnData(object? sender, WaveInEventArgs e)
+    {
+        if (e.BytesRecorded <= 0) return;
+        lock (_lock)
+        {
+            if (_stopped) return;
+            if (_startUtc == null)
+            {
+                // Пакет содержит звук, записанный до момента вызова — сдвигаем отметку назад.
+                var dur = TimeSpan.FromSeconds((double)e.BytesRecorded / _capture.WaveFormat.AverageBytesPerSecond);
+                _startUtc = DateTime.UtcNow - dur;
+            }
+            Level = Math.Max(Level * 0.6f, Peak(e.Buffer, e.BytesRecorded));
+
+            // Если устройство «молчало» (loopback не присылает данные, когда ничего не играет)
+            // или его часы отстают — дописываем тишину, чтобы звук не разъезжался с видео.
+            var wf = _capture.WaveFormat;
+            long expected = (long)((DateTime.UtcNow - _startUtc.Value).TotalSeconds * wf.AverageBytesPerSecond);
+            long gap = expected - (_position + e.BytesRecorded);
+            if (gap > wf.AverageBytesPerSecond / 5)
+            {
+                gap -= gap % wf.BlockAlign;
+                if (!_paused) WriteZeros(gap);
+                _position += gap;
+            }
+
+            _position += e.BytesRecorded;
+            if (_paused) return;
+            try
+            {
+                _file.Write(e.Buffer, 0, e.BytesRecorded);
+                BytesWritten += e.BytesRecorded;
+            }
+            catch (Exception ex) { Error ??= ex; }
+        }
+    }
+
+    private void WriteZeros(long count)
+    {
+        var zero = new byte[64 * 1024];
+        try
+        {
+            while (count > 0)
+            {
+                int n = (int)Math.Min(count, zero.Length);
+                _file.Write(zero, 0, n);
+                BytesWritten += n;
+                count -= n;
+            }
+        }
+        catch (Exception ex) { Error ??= ex; }
+    }
+
+    private float Peak(byte[] buf, int count)
+    {
+        var wf = _capture.WaveFormat;
+        float peak = 0;
+        bool isFloat = wf.Encoding == WaveFormatEncoding.IeeeFloat ||
+                       (wf is WaveFormatExtensible ext && ext.SubFormat == FloatGuid);
+        if (isFloat && wf.BitsPerSample == 32)
+        {
+            for (int i = 0; i + 3 < count; i += 16) peak = Math.Max(peak, Math.Abs(BitConverter.ToSingle(buf, i)));
+        }
+        else if (wf.BitsPerSample == 16)
+        {
+            for (int i = 0; i + 1 < count; i += 8) peak = Math.Max(peak, Math.Abs(BitConverter.ToInt16(buf, i) / 32768f));
+        }
+        else if (wf.BitsPerSample == 32)
+        {
+            for (int i = 0; i + 3 < count; i += 16) peak = Math.Max(peak, Math.Abs(BitConverter.ToInt32(buf, i) / 2147483648f));
+        }
+        return Math.Min(1f, peak * (float)_volume);
+    }
+
+    /// <summary>Останавливает запись и возвращает описание дорожки.</summary>
+    public RawAudioTrack Stop()
+    {
+        try { _capture.StopRecording(); } catch { }
+        for (int i = 0; i < 50 && _capture.CaptureState != CaptureState.Stopped; i++) Thread.Sleep(10);
+        lock (_lock)
+        {
+            _stopped = true;
+            try { _file.Flush(); } catch { }
+            _file.Dispose();
+        }
+        try { _silence?.Stop(); } catch { }
+        var wf = _capture.WaveFormat;
+        return new RawAudioTrack(FilePath, FfmpegFormat(wf), wf.SampleRate, wf.Channels, _startUtc ?? DateTime.UtcNow, _volume, ExtraFilter);
+    }
+
+    private static string FfmpegFormat(WaveFormat wf)
+    {
+        bool isFloat = wf.Encoding == WaveFormatEncoding.IeeeFloat ||
+                       (wf is WaveFormatExtensible ext && ext.SubFormat == FloatGuid);
+        if (isFloat) return wf.BitsPerSample == 64 ? "f64le" : "f32le";
+        return wf.BitsPerSample switch
+        {
+            8 => "u8",
+            16 => "s16le",
+            24 => "s24le",
+            _ => "s32le",
+        };
+    }
+
+    public void Dispose()
+    {
+        try { _capture.Dispose(); } catch { }
+        try { _silence?.Dispose(); } catch { }
+        try { _file.Dispose(); } catch { }
+    }
+}
+
+/// <summary>Проверка микрофона до записи: показывает уровень с учётом выбранной чувствительности.</summary>
+public sealed class MicMonitor : IDisposable
+{
+    private static readonly Guid FloatGuid = new("00000003-0000-0010-8000-00aa00389b71");
+    private readonly WasapiCapture _capture;
+    private float _peak;
+
+    public double Gain { get; set; } = 1.0;
+
+    /// <summary>Пиковый уровень за последний интервал (0..∞, 1 = 0 дБ), сбрасывается при чтении.</summary>
+    public float TakePeak()
+    {
+        var p = _peak;
+        _peak = 0;
+        return p;
+    }
+
+    public MicMonitor(string? deviceId)
+    {
+        var dev = AudioDevices.Get(deviceId, DataFlow.Capture) ?? throw new InvalidOperationException("Микрофон не найден.");
+        _capture = new WasapiCapture(dev, true, 30);
+        _capture.DataAvailable += OnData;
+    }
+
+    public void Start() => _capture.StartRecording();
+
+    private void OnData(object? sender, WaveInEventArgs e)
+    {
+        var wf = _capture.WaveFormat;
+        bool isFloat = wf.Encoding == WaveFormatEncoding.IeeeFloat || (wf is WaveFormatExtensible ext && ext.SubFormat == FloatGuid);
+        float peak = 0;
+        var buf = e.Buffer;
+        int n = e.BytesRecorded;
+        if (isFloat && wf.BitsPerSample == 32)
+            for (int i = 0; i + 3 < n; i += 4) peak = Math.Max(peak, Math.Abs(BitConverter.ToSingle(buf, i)));
+        else if (wf.BitsPerSample == 16)
+            for (int i = 0; i + 1 < n; i += 2) peak = Math.Max(peak, Math.Abs(BitConverter.ToInt16(buf, i) / 32768f));
+        else if (wf.BitsPerSample == 24)
+            for (int i = 0; i + 2 < n; i += 3) peak = Math.Max(peak, Math.Abs(((buf[i] << 8) | (buf[i + 1] << 16) | (buf[i + 2] << 24)) / 2147483648f));
+        else if (wf.BitsPerSample == 32)
+            for (int i = 0; i + 3 < n; i += 4) peak = Math.Max(peak, Math.Abs(BitConverter.ToInt32(buf, i) / 2147483648f));
+        peak *= (float)Gain;
+        if (peak > _peak) _peak = peak;
+    }
+
+    public void Dispose()
+    {
+        try { _capture.StopRecording(); } catch { }
+        try { _capture.Dispose(); } catch { }
+    }
+}

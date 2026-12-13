@@ -1,0 +1,357 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace EzLiteCam;
+
+/// <summary>Работа со встроенным FFmpeg (ffmpeg.exe лежит рядом с программой).</summary>
+public static class FFmpeg
+{
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    public static string ExePath
+    {
+        get
+        {
+            var p = Path.Combine(AppContext.BaseDirectory, "ffmpeg.exe");
+            if (File.Exists(p)) return p;
+            p = Path.Combine(AppContext.BaseDirectory, "ffmpeg", "ffmpeg.exe");
+            return p;
+        }
+    }
+
+    public static bool Exists => File.Exists(ExePath);
+
+    public static string Quote(string s) => "\"" + s.Replace("\"", "\\\"") + "\"";
+
+    /// <summary>Запускает FFmpeg и ждёт завершения. Возвращает код выхода и хвост лога.</summary>
+    public static async Task<(int code, string log)> RunAsync(string args, CancellationToken ct = default)
+    {
+        using var p = new FfmpegProcess(args);
+        p.Start();
+        await p.WaitForExitAsync(ct);
+        return (p.ExitCode, p.LogTail);
+    }
+
+    // ---------- Аппаратные кодеки ----------
+
+    private static Dictionary<VideoEncoder, bool>? _hw;
+
+    public static async Task<Dictionary<VideoEncoder, bool>> DetectEncodersAsync()
+    {
+        if (_hw != null) return _hw;
+        var res = new Dictionary<VideoEncoder, bool> { [VideoEncoder.Cpu] = true };
+        foreach (var e in new[] { VideoEncoder.Nvidia, VideoEncoder.Intel, VideoEncoder.Amd })
+        {
+            try
+            {
+                var args = $"-hide_banner -loglevel error -f lavfi -i testsrc2=s=1920x1080:r=30:d=2 " +
+                           $"{EncoderArgs(e, 8_000_000, 30, 1)} -f null -";
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                var (code, _) = await RunAsync(args, cts.Token);
+                res[e] = code == 0;
+                Log.Write($"Проверка кодировщика {e}: {(code == 0 ? "доступен" : "недоступен")}");
+            }
+            catch { res[e] = false; }
+        }
+        _hw = res;
+        return res;
+    }
+
+    public static VideoEncoder ResolveAuto(Dictionary<VideoEncoder, bool>? hw)
+    {
+        if (hw == null) return VideoEncoder.Cpu;
+        // Intel Quick Sync в «Авто» не выбираем: на части драйверов он падает уже во время записи.
+        foreach (var e in new[] { VideoEncoder.Nvidia, VideoEncoder.Amd })
+            if (hw.TryGetValue(e, out var ok) && ok) return e;
+        return VideoEncoder.Cpu;
+    }
+
+    public static string EncoderName(VideoEncoder e) => e switch
+    {
+        VideoEncoder.Nvidia => "NVIDIA NVENC",
+        VideoEncoder.Intel => "Intel Quick Sync",
+        VideoEncoder.Amd => "AMD AMF",
+        VideoEncoder.Cpu => "Процессор (x264)",
+        _ => "Авто",
+    };
+
+    /// <summary>Параметры видеокодека H.264 с целевым битрейтом (бит/с).</summary>
+    public static string EncoderArgs(VideoEncoder e, long bitrate, int fps, int cpuSpeed)
+    {
+        string b = bitrate.ToString(Inv);
+        string max = (bitrate * 3 / 2).ToString(Inv);
+        string buf = (bitrate * 2).ToString(Inv);
+        int gop = Math.Max(1, fps * 2);
+        return e switch
+        {
+            VideoEncoder.Nvidia => $"-c:v h264_nvenc -preset p4 -rc vbr -b:v {b} -maxrate {max} -bufsize {buf} -g {gop} -pix_fmt yuv420p",
+            VideoEncoder.Intel => $"-c:v h264_qsv -preset faster -b:v {b} -maxrate {max} -bufsize {buf} -g {gop} -pix_fmt nv12",
+            VideoEncoder.Amd => $"-c:v h264_amf -usage transcoding -quality balanced -rc vbr_peak -b:v {b} -maxrate {max} -bufsize {buf} -g {gop} -pix_fmt yuv420p",
+            _ => $"-c:v libx264 -preset {(cpuSpeed switch { 0 => "ultrafast", 2 => "faster", _ => "veryfast" })} " +
+                 $"-b:v {b} -maxrate {max} -bufsize {buf} -g {gop} -pix_fmt yuv420p",
+        };
+    }
+
+    /// <summary>Команда захвата экрана в промежуточный MKV (без звука).</summary>
+    public static string CaptureArgs(PixelRect r, AppSettings s, VideoEncoder enc, long bitrate, string outFile)
+    {
+        var sb = new StringBuilder("-hide_banner -y ");
+        sb.Append($"-f gdigrab -framerate {s.Fps} -draw_mouse {(s.DrawCursor ? 1 : 0)} ");
+        sb.Append($"-offset_x {r.X} -offset_y {r.Y} -video_size {r.Width}x{r.Height} -i desktop ");
+        var vf = ScaleFilter(r, s.OutputHeight);
+        if (vf != null) sb.Append($"-vf {vf} ");
+        sb.Append(EncoderArgs(enc, bitrate, s.Fps, s.CpuSpeed)).Append(' ');
+        sb.Append("-f matroska ").Append(Quote(outFile));
+        return sb.ToString();
+    }
+
+    public static string? ScaleFilter(PixelRect r, int targetHeight)
+    {
+        if (targetHeight <= 0 || targetHeight >= r.Height) return null;
+        return $"scale=-2:{targetHeight}:flags=lanczos";
+    }
+
+    public static (int w, int h) OutputSize(PixelRect r, int targetHeight)
+    {
+        if (targetHeight <= 0 || targetHeight >= r.Height) return (r.Width, r.Height);
+        int w = (int)Math.Round(r.Width * (double)targetHeight / r.Height);
+        w -= w % 2;
+        return (w, targetHeight);
+    }
+
+    private static string ChannelArgs(int ch) => ch switch
+    {
+        1 => "-ch_layout mono",
+        2 => "-ch_layout stereo",
+        4 => "-ch_layout quad",
+        6 => "-ch_layout 5.1",
+        8 => "-ch_layout 7.1",
+        _ => $"-ac {ch}",
+    };
+
+    private static string RawInput(RawAudioTrack t) =>
+        $"-f {t.FfmpegFormat} -ar {t.SampleRate} {ChannelArgs(t.Channels)} -i {Quote(t.Path)} ";
+
+    /// <summary>
+    /// Фильтр смешивания дорожек. offsetsSec[i] &gt; 0 — отрезать начало, &lt; 0 — добавить тишину в начало.
+    /// </summary>
+    private static string MixFilter(IReadOnlyList<RawAudioTrack> tracks, IReadOnlyList<double> offsetsSec, int firstInput, bool pad)
+    {
+        var sb = new StringBuilder();
+        for (int i = 0; i < tracks.Count; i++)
+        {
+            sb.Append($"[{firstInput + i}:a]aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo");
+            double off = offsetsSec[i];
+            if (off > 0.001)
+                sb.Append($",atrim=start={off.ToString("0.000", Inv)},asetpts=PTS-STARTPTS");
+            else if (off < -0.001)
+                sb.Append($",adelay=delays={((int)Math.Round(-off * 1000)).ToString(Inv)}:all=1");
+            if (!string.IsNullOrEmpty(tracks[i].ExtraFilter))
+                sb.Append(',').Append(tracks[i].ExtraFilter);
+            if (Math.Abs(t(i) - 1.0) > 0.001)
+                sb.Append($",volume={t(i).ToString("0.###", Inv)}");
+            if (t(i) > 1.001)
+                sb.Append(",alimiter=limit=0.97:level=0"); // защита от перегруза при усилении
+            sb.Append($"[a{i}];");
+        }
+        if (tracks.Count == 1)
+            sb.Append(pad ? "[a0]apad[aout]" : "[a0]anull[aout]");
+        else
+        {
+            for (int i = 0; i < tracks.Count; i++) sb.Append($"[a{i}]");
+            sb.Append($"amix=inputs={tracks.Count}:duration=longest:normalize=0");
+            sb.Append(pad ? ",apad[aout]" : "[aout]");
+        }
+        return sb.ToString();
+
+        double t(int i) => tracks[i].Volume;
+    }
+
+    /// <summary>Сведение видеофрагмента со звуком (видео копируется без перекодирования).</summary>
+    public static string MuxSegmentArgs(string video, DateTime? videoStartUtc, IReadOnlyList<RawAudioTrack> tracks, int audioKbps, string outFile)
+    {
+        var sb = new StringBuilder("-hide_banner -y ");
+        sb.Append($"-i {Quote(video)} ");
+        if (tracks.Count == 0)
+        {
+            sb.Append("-map 0:v -c:v copy -f matroska ").Append(Quote(outFile));
+            return sb.ToString();
+        }
+        foreach (var t in tracks) sb.Append(RawInput(t));
+        var offsets = tracks.Select(t =>
+        {
+            double o = videoStartUtc.HasValue ? (videoStartUtc.Value - t.StartUtc).TotalSeconds : 0;
+            if (Math.Abs(o) > 10) { Log.Write($"Подозрительный сдвиг звука {o:F3} с — игнорируется"); o = 0; }
+            Log.Write($"Сдвиг дорожки {System.IO.Path.GetFileName(t.Path)}: {o:F3} с");
+            return o;
+        }).ToList();
+        sb.Append("-filter_complex ").Append(Quote(MixFilter(tracks, offsets, 1, pad: true))).Append(' ');
+        sb.Append($"-map 0:v -map [aout] -c:v copy -c:a aac -b:a {audioKbps}k -shortest -f matroska ").Append(Quote(outFile));
+        return sb.ToString();
+    }
+
+    /// <summary>Обработка микрофона: шумоподавление (0..3) и автоусиление голоса.</summary>
+    public static string? MicFilter(int noise, bool autoGain)
+    {
+        var parts = new List<string>();
+        if (noise > 0)
+        {
+            int nr = noise switch { 1 => 10, 2 => 18, _ => 28 };
+            // срезаем гул сети 50 Гц и низкочастотный шум, затем спектральное шумоподавление
+            parts.Add("highpass=f=90:poles=2");
+            parts.Add($"afftdn=nr={nr}:nf=-45:tn=1");
+            if (noise >= 3) parts.Add("agate=threshold=0.008:ratio=3:attack=5:release=200");
+        }
+        if (autoGain) parts.Add("dynaudnorm=f=250:g=15:m=12:p=0.9");
+        return parts.Count == 0 ? null : string.Join(",", parts);
+    }
+
+    /// <summary>Склейка фрагментов в итоговый MP4.</summary>
+    public static string ConcatArgs(string listFile, string outFile) =>
+        $"-hide_banner -y -f concat -safe 0 -i {Quote(listFile)} -map 0 -c copy -movflags +faststart {Quote(outFile)}";
+
+    public static string ConcatListLine(string path) => "file '" + path.Replace("\\", "/").Replace("'", "'\\''") + "'";
+
+    /// <summary>Сведение дорожек в MP3.</summary>
+    public static string Mp3Args(IReadOnlyList<RawAudioTrack> tracks, int kbps, string outFile)
+    {
+        var sb = new StringBuilder("-hide_banner -y ");
+        foreach (var t in tracks) sb.Append(RawInput(t));
+        var min = tracks.Min(t => t.StartUtc);
+        var offsets = tracks.Select(t => -(t.StartUtc - min).TotalSeconds).ToList();
+        sb.Append("-filter_complex ").Append(Quote(MixFilter(tracks, offsets, 0, pad: false))).Append(' ');
+        sb.Append($"-map [aout] -c:a libmp3lame -b:a {kbps}k -id3v2_version 3 -metadata encoded_by=EZLITECAM ").Append(Quote(outFile));
+        return sb.ToString();
+    }
+}
+
+/// <summary>Запущенный процесс FFmpeg с чтением лога.</summary>
+public sealed class FfmpegProcess : IDisposable
+{
+    private static readonly Regex StartRx = new(@"Duration:.*?start:\s*(-?\d+(?:\.\d+)?)", RegexOptions.Compiled);
+    private static readonly Regex FrameRx = new(@"^frame=\s*(\d+)", RegexOptions.Compiled);
+    private static int _counter;
+    private readonly int _id = Interlocked.Increment(ref _counter);
+    private bool _lastWasProgress;
+    private readonly Process _p;
+    private readonly LinkedList<string> _tail = new();
+    private readonly TaskCompletionSource<double?> _startTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<bool> _readyTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public FfmpegProcess(string args)
+    {
+        _p = new Process
+        {
+            StartInfo = new ProcessStartInfo(FFmpeg.ExePath, args)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardError = true,
+                RedirectStandardOutput = true,
+                StandardErrorEncoding = Encoding.UTF8,
+                StandardOutputEncoding = Encoding.UTF8,
+                WorkingDirectory = AppContext.BaseDirectory,
+            },
+            EnableRaisingEvents = true,
+        };
+        // ffmpeg должен «видеть» экран в реальных пикселях при масштабировании 125–200 %.
+        _p.StartInfo.Environment["__COMPAT_LAYER"] = "HighDpiAware";
+        _p.ErrorDataReceived += (_, e) => OnLine(e.Data);
+        _p.OutputDataReceived += (_, e) => { };
+        _p.Exited += (_, _) =>
+        {
+            int code = -1;
+            try { code = _p.ExitCode; } catch { }
+            Log.Write($"ffmpeg#{_id} завершён, код {code}");
+            _startTcs.TrySetResult(null);
+            _readyTcs.TrySetResult(false);
+        };
+        Log.Write($"ffmpeg#{_id} запуск: {args}");
+    }
+
+    public int ExitCode => _p.HasExited ? _p.ExitCode : -1;
+    public bool HasExited { get { try { return _p.HasExited; } catch { return true; } } }
+
+    public string LogTail { get { lock (_tail) return string.Join(Environment.NewLine, _tail); } }
+
+    /// <summary>Время первого кадра gdigrab (секунды Unix, по часам Windows).</summary>
+    public Task<double?> FirstFrameTime => _startTcs.Task;
+
+    /// <summary>true — FFmpeg уже закодировал первые кадры; false — завершился с ошибкой.</summary>
+    public Task<bool> Ready => _readyTcs.Task;
+
+    public void Start()
+    {
+        _p.Start();
+        try { _p.PriorityClass = ProcessPriorityClass.AboveNormal; } catch { }
+        _p.BeginErrorReadLine();
+        _p.BeginOutputReadLine();
+    }
+
+    private void OnLine(string? line)
+    {
+        if (line == null) return;
+        bool progress = line.StartsWith("frame=", StringComparison.Ordinal) || line.StartsWith("size=", StringComparison.Ordinal);
+        lock (_tail)
+        {
+            // строки прогресса не копим, храним только последнюю
+            if (progress && _lastWasProgress && _tail.Count > 0) _tail.RemoveLast();
+            _tail.AddLast(line);
+            _lastWasProgress = progress;
+            while (_tail.Count > 80) _tail.RemoveFirst();
+        }
+        if (!progress) Log.Write($"ffmpeg#{_id}: {line}");
+
+        if (!_startTcs.Task.IsCompleted)
+        {
+            var m = StartRx.Match(line);
+            if (m.Success && double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var v))
+                _startTcs.TrySetResult(v);
+        }
+        if (!_readyTcs.Task.IsCompleted)
+        {
+            var f = FrameRx.Match(line);
+            if (f.Success && int.TryParse(f.Groups[1].Value, out var n) && n > 0)
+            {
+                Log.Write($"ffmpeg#{_id}: идёт кодирование ({line.Trim()})");
+                _readyTcs.TrySetResult(true);
+            }
+        }
+    }
+
+    public Task WaitForExitAsync(CancellationToken ct = default) => _p.WaitForExitAsync(ct);
+
+    /// <summary>Корректно завершает запись (клавиша «q»), при зависании — принудительно.</summary>
+    public async Task StopAsync(int timeoutMs = 15000)
+    {
+        if (HasExited) return;
+        try
+        {
+            await _p.StandardInput.WriteAsync('q');
+            await _p.StandardInput.FlushAsync();
+            _p.StandardInput.Close();
+        }
+        catch { }
+        using var cts = new CancellationTokenSource(timeoutMs);
+        try { await _p.WaitForExitAsync(cts.Token); }
+        catch (OperationCanceledException)
+        {
+            try { _p.Kill(true); } catch { }
+        }
+    }
+
+    public void Kill()
+    {
+        try { if (!_p.HasExited) _p.Kill(true); } catch { }
+    }
+
+    public void Dispose()
+    {
+        Kill();
+        _p.Dispose();
+    }
+}
