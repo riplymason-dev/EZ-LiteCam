@@ -300,7 +300,6 @@ public sealed class FfmpegProcess : IDisposable
     public void Start()
     {
         _p.Start();
-        try { _p.PriorityClass = ProcessPriorityClass.AboveNormal; } catch { }
         _p.BeginErrorReadLine();
         _p.BeginOutputReadLine();
     }

@@ -59,6 +59,8 @@ public sealed class AudioCapture : IDisposable
     private long _position; // байт с начала захвата, включая паузы и вставленную тишину
     private long _deviceBytes, _filledBytes, _packets;
     private float _maxPeak;
+    private DateTime _lastPacket;
+    private double _maxPacketGapMs;
 
     public string FilePath { get; }
     public string? ExtraFilter { get; set; }
@@ -76,8 +78,11 @@ public sealed class AudioCapture : IDisposable
 
     public bool Paused { get => _paused; set => _paused = value; }
 
+    private readonly bool _isLoopback;
+
     private AudioCapture(WasapiCapture capture, WasapiOut? silence, string path, double volume)
     {
+        _isLoopback = capture is WasapiLoopbackCapture;
         _capture = capture;
         _silence = silence;
         _volume = volume;
@@ -90,7 +95,7 @@ public sealed class AudioCapture : IDisposable
     public static AudioCapture CreateMicrophone(string? deviceId, string path, double volume)
     {
         var dev = AudioDevices.Get(deviceId, DataFlow.Capture) ?? throw new InvalidOperationException("Микрофон не найден.");
-        var cap = new WasapiCapture(dev, true, 50);
+        var cap = new WasapiCapture(dev, true, 200);
         return new AudioCapture(cap, null, path, volume);
     }
 
@@ -174,6 +179,9 @@ public sealed class AudioCapture : IDisposable
             Level = Math.Max(Level * 0.6f, pk);
             if (pk > _maxPeak) _maxPeak = pk;
             _packets++;
+            var nowP = DateTime.UtcNow;
+            if (_lastPacket != default) _maxPacketGapMs = Math.Max(_maxPacketGapMs, (nowP - _lastPacket).TotalMilliseconds);
+            _lastPacket = nowP;
             _deviceBytes += e.BytesRecorded;
 
             // Если устройство «молчало» (loopback не присылает данные, когда ничего не играет)
@@ -181,7 +189,10 @@ public sealed class AudioCapture : IDisposable
             var wf = _capture.WaveFormat;
             long expected = (long)((DateTime.UtcNow - _startUtc.Value).TotalSeconds * wf.AverageBytesPerSecond);
             long gap = expected - (_position + e.BytesRecorded);
-            if (gap > wf.AverageBytesPerSecond / 5)
+            // Только для «звука компьютера» и только при долгом молчании устройства (> 1,5 с).
+            // Короткие задержки пакетов (нагрузка на процессор) — НЕ пропуски: данные придут следом,
+            // и вставка тишины давала бы «провалы» в звуке.
+            if (_isLoopback && gap > wf.AverageBytesPerSecond * 3 / 2)
             {
                 gap -= gap % wf.BlockAlign;
                 if (!_paused) WriteZeros(gap);
@@ -250,7 +261,7 @@ public sealed class AudioCapture : IDisposable
         }
         try { _silence?.Stop(); } catch { }
         var wf = _capture.WaveFormat;
-        Log.Write($"Звук {System.IO.Path.GetFileName(FilePath)}: формат {wf}, пакетов {_packets}, от устройства {_deviceBytes} Б, дописано тишины {_filledBytes} Б, макс. уровень {_maxPeak:F3}, ошибка {Error?.Message ?? "нет"}");
+        Log.Write($"Звук {System.IO.Path.GetFileName(FilePath)}: формат {wf}, пакетов {_packets}, от устройства {_deviceBytes} Б, дописано тишины {_filledBytes} Б, макс. уровень {_maxPeak:F3}, макс. пауза между пакетами {_maxPacketGapMs:F0} мс, ошибка {Error?.Message ?? "нет"}");
         return new RawAudioTrack(FilePath, FfmpegFormat(wf), wf.SampleRate, wf.Channels, _startUtc ?? DateTime.UtcNow, _volume, ExtraFilter, IsMic);
     }
 
