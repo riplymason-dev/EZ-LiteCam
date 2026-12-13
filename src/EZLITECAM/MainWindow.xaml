@@ -47,17 +47,10 @@
                     </ControlTemplate>
                 </Button.Template>
                 <StackPanel Orientation="Horizontal">
-                    <Image Source="pack://application:,,,/Assets/logo_mark.png" Height="44" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <Image Source="pack://application:,,,/Assets/logo_mark.png" Height="48" RenderOptions.BitmapScalingMode="HighQuality"/>
                     <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
                         <TextBlock FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="24" FontWeight="Bold">
-                            <Run Text="EZ" Foreground="White"/><Run Text=" Lite Cam" FontWeight="SemiBold">
-                                <Run.Foreground>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                        <GradientStop Color="#3CD3FA" Offset="0"/>
-                                        <GradientStop Color="#2A9DF4" Offset="1"/>
-                                    </LinearGradientBrush>
-                                </Run.Foreground>
-                            </Run>
+                            <Run Text="EZ" Foreground="White"/><Run Text=" Lite" FontStyle="Italic" FontWeight="SemiBold" Foreground="#22D3F5"/><Run Text=" Cam" Foreground="White"/>
                         </TextBlock>
                         <TextBlock Text="SCREEN &amp; AUDIO RECORDER" FontFamily="Bahnschrift Light, Bahnschrift, Segoe UI" FontSize="11"
                                    Foreground="#9AA8BC" Margin="1,-2,0,0">

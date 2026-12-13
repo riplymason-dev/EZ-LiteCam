@@ -2,10 +2,10 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="О программе — EZ Lite Cam" Width="460" SizeToContent="Height" ResizeMode="NoResize"
-        WindowStartupLocation="CenterOwner" Background="#0D1623" FontFamily="Segoe UI" FontSize="13"
+        WindowStartupLocation="CenterOwner" Background="#0B111B" FontFamily="Segoe UI" FontSize="13"
         Icon="pack://application:,,,/Assets/ezlitecam.ico">
     <StackPanel Margin="28,22,28,24">
-        <Image Source="pack://application:,,,/Assets/logo_full.png" Width="330" RenderOptions.BitmapScalingMode="HighQuality"/>
+        <Image Source="pack://application:,,,/Assets/logo_full.png" Width="340" RenderOptions.BitmapScalingMode="HighQuality"/>
         <TextBlock x:Name="VersionText" HorizontalAlignment="Center" Style="{StaticResource MutedText}" Margin="0,10,0,18"/>
         <Border Background="#152236" CornerRadius="12" Padding="18,14" BorderBrush="#22344F" BorderThickness="1">
             <StackPanel>
@@ -13,8 +13,9 @@
                 <TextBlock Text="ARTEZ WEB Custom" FontFamily="Bahnschrift SemiBold, Segoe UI Semibold" FontSize="22" HorizontalAlignment="Center" Margin="0,4,0,0">
                     <TextBlock.Foreground>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                            <GradientStop Color="#FFFFFF" Offset="0"/>
-                            <GradientStop Color="#3CC8F5" Offset="1"/>
+                            <GradientStop Color="#22D3F5" Offset="0"/>
+                            <GradientStop Color="#8B5CF6" Offset="0.55"/>
+                            <GradientStop Color="#F43F5E" Offset="1"/>
                         </LinearGradientBrush>
                     </TextBlock.Foreground>
                 </TextBlock>

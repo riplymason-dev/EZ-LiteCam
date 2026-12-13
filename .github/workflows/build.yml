@@ -40,7 +40,7 @@ jobs:
         shell: pwsh
         run: |
           choco install nsis -y --no-progress
-          & "C:\Program Files (x86)\NSIS\makensis.exe" /V2 /DVERSION=1.0.2 "/DSRCDIR=$PWD\dist\app" "/DOUTFILE=$PWD\dist\EZLITECAM-Setup-1.0.2.exe" installer/ezlitecam.nsi
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /V2 /DVERSION=2.0.0 "/DSRCDIR=$PWD\dist\app" "/DOUTFILE=$PWD\dist\EZLITECAM-Setup-2.0.0.exe" installer/ezlitecam.nsi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
