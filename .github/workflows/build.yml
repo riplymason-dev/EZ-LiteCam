@@ -30,6 +30,11 @@ jobs:
           $p = Start-Process -FilePath dist/app/EZLITECAM.exe -ArgumentList '--selftest', "$PWD\selftest" -PassThru -Wait
           Get-Content selftest/selftest.txt
           Write-Host "exit code $($p.ExitCode)"
+          Get-ChildItem selftest -Include *.mp4,*.mp3 -Recurse | ForEach-Object {
+            $v = & dist/app/ffmpeg.exe -hide_banner -i $_.FullName -af volumedetect -f null - 2>&1 | Select-String 'mean_volume|max_volume'
+            Write-Host "VOLUME $($_.Name): $v"
+          }
+          Select-String -Path selftest/ezlitecam.log -Pattern 'Сдвиг|Фрагмент|ffmpeg#\d+ завершён|Сведение|ОШИБКА' | ForEach-Object { Write-Host "LOG $($_.Line)" }
           if ($p.ExitCode -ne 0) { Get-Content selftest/ezlitecam.log -Tail 200; exit 1 }
       - name: Installer
         shell: pwsh

@@ -86,7 +86,7 @@ Section "EZLITECAM (обязательно)" SecMain
   nsExec::Exec 'taskkill /IM EZLITECAM.exe /F'
   Sleep 500
   SetOutPath "$INSTDIR"
-  File /r "${SRCDIR}/*.*"
+  File /r "${SRCDIR}\*.*"
 
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKLM "Software\${APPNAME}" "InstallDir" "$INSTDIR"
