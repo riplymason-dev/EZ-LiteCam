@@ -106,6 +106,15 @@ public static class SelfTest
         {
             try
             {
+                using (var en = new NAudio.CoreAudioApi.MMDeviceEnumerator())
+                {
+                    foreach (var d in en.EnumerateAudioEndPoints(NAudio.CoreAudioApi.DataFlow.All, NAudio.CoreAudioApi.DeviceState.Active))
+                        r($"device: {d.DataFlow} {d.FriendlyName} vol={d.AudioEndpointVolume.MasterVolumeLevelScalar:F2} mute={d.AudioEndpointVolume.Mute}");
+                    var def = en.GetDefaultAudioEndpoint(NAudio.CoreAudioApi.DataFlow.Render, NAudio.CoreAudioApi.Role.Multimedia);
+                    r($"default render: {def.FriendlyName}");
+                    def.AudioEndpointVolume.Mute = false;
+                    def.AudioEndpointVolume.MasterVolumeLevelScalar = 1f;
+                }
                 _out = new WasapiOut();
                 _out.Init(new SignalGenerator(48000, 2) { Frequency = 440, Gain = 0.2 });
                 _out.Play();
