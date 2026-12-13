@@ -57,6 +57,8 @@ public sealed class AudioCapture : IDisposable
     private volatile bool _paused;
     private bool _stopped;
     private long _position; // байт с начала захвата, включая паузы и вставленную тишину
+    private long _deviceBytes, _filledBytes, _packets;
+    private float _maxPeak;
 
     public string FilePath { get; }
     public string? ExtraFilter { get; set; }
@@ -118,7 +120,11 @@ public sealed class AudioCapture : IDisposable
                 var dur = TimeSpan.FromSeconds((double)e.BytesRecorded / _capture.WaveFormat.AverageBytesPerSecond);
                 _startUtc = DateTime.UtcNow - dur;
             }
-            Level = Math.Max(Level * 0.6f, Peak(e.Buffer, e.BytesRecorded));
+            var pk = Peak(e.Buffer, e.BytesRecorded);
+            Level = Math.Max(Level * 0.6f, pk);
+            if (pk > _maxPeak) _maxPeak = pk;
+            _packets++;
+            _deviceBytes += e.BytesRecorded;
 
             // Если устройство «молчало» (loopback не присылает данные, когда ничего не играет)
             // или его часы отстают — дописываем тишину, чтобы звук не разъезжался с видео.
@@ -130,6 +136,7 @@ public sealed class AudioCapture : IDisposable
                 gap -= gap % wf.BlockAlign;
                 if (!_paused) WriteZeros(gap);
                 _position += gap;
+                _filledBytes += gap;
             }
 
             _position += e.BytesRecorded;
@@ -193,6 +200,7 @@ public sealed class AudioCapture : IDisposable
         }
         try { _silence?.Stop(); } catch { }
         var wf = _capture.WaveFormat;
+        Log.Write($"Звук {System.IO.Path.GetFileName(FilePath)}: формат {wf}, пакетов {_packets}, от устройства {_deviceBytes} Б, дописано тишины {_filledBytes} Б, макс. уровень {_maxPeak:F3}, ошибка {Error?.Message ?? "нет"}");
         return new RawAudioTrack(FilePath, FfmpegFormat(wf), wf.SampleRate, wf.Channels, _startUtc ?? DateTime.UtcNow, _volume, ExtraFilter);
     }
 

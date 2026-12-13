@@ -34,7 +34,7 @@ jobs:
             $v = & dist/app/ffmpeg.exe -hide_banner -i $_.FullName -af volumedetect -f null - 2>&1 | Select-String 'mean_volume|max_volume'
             Write-Host "VOLUME $($_.Name): $v"
           }
-          Select-String -Path selftest/ezlitecam.log -Pattern 'Сдвиг|Фрагмент|ffmpeg#\d+ завершён|Сведение|ОШИБКА' | ForEach-Object { Write-Host "LOG $($_.Line)" }
+          Select-String -Path selftest/ezlitecam.log -Pattern 'Звук |tone|Сдвиг|Фрагмент|ffmpeg#\d+ завершён|Сведение|ОШИБКА' | ForEach-Object { Write-Host "LOG $($_.Line)" }
           if ($p.ExitCode -ne 0) { Get-Content selftest/ezlitecam.log -Tail 200; exit 1 }
       - name: Installer
         shell: pwsh
