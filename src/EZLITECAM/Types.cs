@@ -27,7 +27,7 @@ public sealed class MonitorInfo
 }
 
 /// <summary>Описание записанного сырого аудиофайла (для передачи в FFmpeg).</summary>
-public sealed record RawAudioTrack(string Path, string FfmpegFormat, int SampleRate, int Channels, DateTime StartUtc, double Volume, string? ExtraFilter = null)
+public sealed record RawAudioTrack(string Path, string FfmpegFormat, int SampleRate, int Channels, DateTime StartUtc, double Volume, string? ExtraFilter = null, bool IsMic = false)
 {
     public bool HasData => File.Exists(Path) && new FileInfo(Path).Length > 0;
 }

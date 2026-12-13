@@ -37,6 +37,8 @@ public sealed class AppSettings
     public bool RecordSystem { get; set; } = true;
     public string? SystemDeviceId { get; set; }
     public double SystemVolume { get; set; } = 1.0;
+    public bool FollowWindowsVolume { get; set; } = true;   // звук ПК в записи как в колонках
+    public bool DuckSystemAudio { get; set; } = true;       // приглушать звук ПК, когда говорят в микрофон
     public int AudioBitrateKbps { get; set; } = 192;    // AAC в MP4
     public int Mp3BitrateKbps { get; set; } = 192;      // MP3 в режиме «Только звук»
 

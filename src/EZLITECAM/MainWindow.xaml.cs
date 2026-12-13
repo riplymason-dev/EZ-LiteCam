@@ -201,6 +201,8 @@ public partial class MainWindow : Window
         NoiseBox.SelectedIndex = Math.Clamp(_s.MicNoiseSuppression, 0, 3);
         AutoGainCheck.IsChecked = _s.MicAutoGain;
         SysVol.Value = _s.SystemVolume;
+        FollowVolCheck.IsChecked = _s.FollowWindowsVolume;
+        DuckCheck.IsChecked = _s.DuckSystemAudio;
         AacBox.SelectedIndex = Math.Max(0, Array.IndexOf(AudioRates, _s.AudioBitrateKbps) is var a && a >= 0 ? a : 3);
         Mp3Box.SelectedIndex = Math.Max(0, Array.IndexOf(AudioRates, _s.Mp3BitrateKbps) is var b && b >= 0 ? b : 3);
 
@@ -238,6 +240,8 @@ public partial class MainWindow : Window
         _s.MicNoiseSuppression = Math.Max(0, NoiseBox.SelectedIndex);
         _s.MicAutoGain = AutoGainCheck.IsChecked == true;
         _s.SystemVolume = Math.Round(SysVol.Value, 2);
+        _s.FollowWindowsVolume = FollowVolCheck.IsChecked == true;
+        _s.DuckSystemAudio = DuckCheck.IsChecked == true;
         _s.AudioBitrateKbps = AudioRates[Math.Max(0, AacBox.SelectedIndex)];
         _s.Mp3BitrateKbps = AudioRates[Math.Max(0, Mp3Box.SelectedIndex)];
 

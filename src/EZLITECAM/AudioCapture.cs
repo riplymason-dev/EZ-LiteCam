@@ -62,6 +62,14 @@ public sealed class AudioCapture : IDisposable
 
     public string FilePath { get; }
     public string? ExtraFilter { get; set; }
+    public bool IsMic { get; private set; }
+    public void MarkMic() => IsMic = true;
+
+    // Громкость Windows для «звука компьютера»: loopback снимает звук ДО регулятора громкости,
+    // поэтому применяем его сами, чтобы запись звучала так же, как в колонках.
+    private AudioEndpointVolume? _endpointVolume;
+    private volatile float _systemGain = 1f;
+    public bool FollowSystemVolume { get; private set; }
     public float Level { get; private set; }  // 0..1, для индикатора
     public Exception? Error { get; private set; }
     public long BytesWritten { get; private set; }
@@ -102,6 +110,43 @@ public sealed class AudioCapture : IDisposable
         return new AudioCapture(cap, silence, path, volume);
     }
 
+    public void EnableFollowSystemVolume(string? deviceId)
+    {
+        try
+        {
+            var dev = AudioDevices.Get(deviceId, DataFlow.Render);
+            if (dev == null) return;
+            _endpointVolume = dev.AudioEndpointVolume;
+            UpdateSystemGain(_endpointVolume.Mute, _endpointVolume.MasterVolumeLevel);
+            _endpointVolume.OnVolumeNotification += d =>
+            {
+                try { UpdateSystemGain(d.Muted, _endpointVolume.MasterVolumeLevel); } catch { }
+            };
+            FollowSystemVolume = true;
+            Log.Write($"Звук компьютера следует за громкостью Windows: сейчас {_endpointVolume.MasterVolumeLevelScalar:P0} ({_endpointVolume.MasterVolumeLevel:F1} дБ)");
+        }
+        catch (Exception ex) { Log.Write("Громкость Windows недоступна: " + ex.Message); }
+    }
+
+    private void UpdateSystemGain(bool muted, float db) =>
+        _systemGain = muted ? 0f : (float)Math.Pow(10, Math.Clamp(db, -96f, 0f) / 20.0);
+
+    private void ApplyGain(byte[] buf, int count, float g)
+    {
+        var wf = _capture.WaveFormat;
+        bool isFloat = wf.Encoding == WaveFormatEncoding.IeeeFloat || (wf is WaveFormatExtensible ext && ext.SubFormat == FloatGuid);
+        if (isFloat && wf.BitsPerSample == 32)
+        {
+            var f = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(buf.AsSpan(0, count - count % 4));
+            for (int i = 0; i < f.Length; i++) f[i] *= g;
+        }
+        else if (wf.BitsPerSample == 16)
+        {
+            var sh = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, short>(buf.AsSpan(0, count - count % 2));
+            for (int i = 0; i < sh.Length; i++) sh[i] = (short)(sh[i] * g);
+        }
+    }
+
     public void Start()
     {
         try { _silence?.Play(); } catch { }
@@ -119,6 +164,11 @@ public sealed class AudioCapture : IDisposable
                 // Пакет содержит звук, записанный до момента вызова — сдвигаем отметку назад.
                 var dur = TimeSpan.FromSeconds((double)e.BytesRecorded / _capture.WaveFormat.AverageBytesPerSecond);
                 _startUtc = DateTime.UtcNow - dur;
+            }
+            if (FollowSystemVolume)
+            {
+                var g = _systemGain;
+                if (g < 0.999f) ApplyGain(e.Buffer, e.BytesRecorded, g);
             }
             var pk = Peak(e.Buffer, e.BytesRecorded);
             Level = Math.Max(Level * 0.6f, pk);
@@ -201,7 +251,7 @@ public sealed class AudioCapture : IDisposable
         try { _silence?.Stop(); } catch { }
         var wf = _capture.WaveFormat;
         Log.Write($"Звук {System.IO.Path.GetFileName(FilePath)}: формат {wf}, пакетов {_packets}, от устройства {_deviceBytes} Б, дописано тишины {_filledBytes} Б, макс. уровень {_maxPeak:F3}, ошибка {Error?.Message ?? "нет"}");
-        return new RawAudioTrack(FilePath, FfmpegFormat(wf), wf.SampleRate, wf.Channels, _startUtc ?? DateTime.UtcNow, _volume, ExtraFilter);
+        return new RawAudioTrack(FilePath, FfmpegFormat(wf), wf.SampleRate, wf.Channels, _startUtc ?? DateTime.UtcNow, _volume, ExtraFilter, IsMic);
     }
 
     private static string FfmpegFormat(WaveFormat wf)

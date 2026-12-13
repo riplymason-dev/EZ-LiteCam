@@ -53,7 +53,11 @@ public sealed class ClickHighlighter : IDisposable
                 var color = msg == WM_LBUTTONDOWN ? Color.FromRgb(0xFF, 0xD0, 0x1A)
                           : msg == WM_RBUTTONDOWN ? Color.FromRgb(0x3C, 0xC8, 0xF5)
                           : Color.FromRgb(0x5E, 0xE0, 0x7A);
-                Application.Current?.Dispatcher.BeginInvoke(() => Show(info.X, info.Y, color));
+                Application.Current?.Dispatcher.BeginInvoke(() =>
+                {
+                    if (_hook == IntPtr.Zero) return; // уже выключено
+                    try { Show(info.X, info.Y, color); } catch (Exception ex) { Log.Write("Подсветка щелчка: " + ex.Message); }
+                });
             }
         }
         return CallNextHookEx(_hook, code, wParam, lParam);
@@ -74,7 +78,7 @@ public sealed class ClickHighlighter : IDisposable
     public void Dispose()
     {
         if (_hook != IntPtr.Zero) { UnhookWindowsHookEx(_hook); _hook = IntPtr.Zero; }
-        foreach (var w in _pool) { try { w.Close(); } catch { } }
+        foreach (var w in _pool) { try { w.BeginAnimation(UIElement.OpacityProperty, null); w.Close(); } catch { } }
         _pool.Clear();
     }
 
@@ -84,6 +88,13 @@ public sealed class ClickHighlighter : IDisposable
         private readonly Ellipse _dot = new();
         private readonly ScaleTransform _scale = new(0.3, 0.3);
         public bool Busy { get; private set; }
+        private bool _closed;
+
+        protected override void OnClosed(EventArgs e)
+        {
+            _closed = true;
+            base.OnClosed(e);
+        }
 
         public RippleWindow()
         {
@@ -107,6 +118,7 @@ public sealed class ClickHighlighter : IDisposable
 
         public void Play(PixelRect r, Color c)
         {
+            if (_closed) return;
             Busy = true;
             _ring.Stroke = new SolidColorBrush(c);
             _dot.Fill = new SolidColorBrush(Color.FromArgb(110, c.R, c.G, c.B));
@@ -120,7 +132,8 @@ public sealed class ClickHighlighter : IDisposable
             fade.Completed += (_, _) =>
             {
                 Busy = false;
-                Native.PlaceWindow(this, new PixelRect(-32000, -32000, 10, 10));
+                if (_closed) return;
+                try { Native.PlaceWindow(this, new PixelRect(-32000, -32000, 10, 10)); } catch { }
             };
             BeginAnimation(OpacityProperty, fade);
         }

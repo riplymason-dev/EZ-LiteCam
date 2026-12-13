@@ -297,6 +297,10 @@
                                         ToolTip="Громкость звука компьютера в записи (100% — без изменений)."/>
                                 <TextBlock x:Name="SysVolText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                             </Grid>
+                            <CheckBox x:Name="FollowVolCheck" Content="Учитывать громкость Windows" Margin="0,8,0,2" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"
+                                      ToolTip="Звук компьютера попадёт в запись с той же громкостью, что вы слышите в колонках: убавили громкость Windows — в записи тоже тише. Если выключить, звук пишется всегда на полной громкости."/>
+                            <CheckBox x:Name="DuckCheck" Content="Приглушать звук компьютера, когда я говорю" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"
+                                      ToolTip="Пока вы говорите в микрофон, музыка и другие звуки компьютера в записи автоматически становятся тише, а в паузах возвращаются. Голос всегда хорошо слышно."/>
                         </StackPanel>
                         <StackPanel Grid.Column="2">
                             <TextBlock Text="КАЧЕСТВО ЗВУКА" Style="{StaticResource SectionTitle}"/>

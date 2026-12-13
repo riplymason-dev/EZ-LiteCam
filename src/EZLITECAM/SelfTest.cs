@@ -68,7 +68,7 @@ public static class SelfTest
             // только звук → MP3
             try
             {
-                var s = new AppSettings { RecordMic = true, RecordSystem = true, MicNoiseSuppression = 2 };
+                var s = new AppSettings { RecordMic = true, RecordSystem = true, MicNoiseSuppression = 2, DuckSystemAudio = true, FollowWindowsVolume = true };
                 var ar = new AudioRecorder(s, Path.Combine(dir, "audio_only.mp3"));
                 await ar.StartAsync();
                 await Task.Delay(3000);

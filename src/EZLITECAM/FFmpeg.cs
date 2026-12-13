@@ -138,7 +138,7 @@ public static class FFmpeg
     /// <summary>
     /// Фильтр смешивания дорожек. offsetsSec[i] &gt; 0 — отрезать начало, &lt; 0 — добавить тишину в начало.
     /// </summary>
-    private static string MixFilter(IReadOnlyList<RawAudioTrack> tracks, IReadOnlyList<double> offsetsSec, int firstInput, bool pad)
+    private static string MixFilter(IReadOnlyList<RawAudioTrack> tracks, IReadOnlyList<double> offsetsSec, int firstInput, bool pad, bool duck = false)
     {
         var sb = new StringBuilder();
         for (int i = 0; i < tracks.Count; i++)
@@ -157,7 +157,20 @@ public static class FFmpeg
                 sb.Append(",alimiter=limit=0.97:level=0"); // защита от перегруза при усилении
             sb.Append($"[a{i}];");
         }
-        if (tracks.Count == 1)
+        int micIdx = -1;
+        for (int i = 0; i < tracks.Count; i++) if (tracks[i].IsMic) { micIdx = i; break; }
+        if (duck && tracks.Count == 2 && micIdx >= 0)
+        {
+            // голос управляет громкостью звука компьютера: пока говорите — музыка тише
+            int sysIdx = 1 - micIdx;
+            // обе дорожки дополняются тишиной, длина итога — по микрофону (дорожки пишутся одновременно)
+            sb.Append($"[a{micIdx}]asplit=2[mic_mix][mic_sc0];[mic_sc0]apad[mic_sc];");
+            sb.Append($"[a{sysIdx}]apad[sys_p];");
+            sb.Append("[sys_p][mic_sc]sidechaincompress=threshold=0.02:ratio=10:attack=15:release=600:makeup=1[sys_duck];");
+            sb.Append("[mic_mix][sys_duck]amix=inputs=2:duration=first:normalize=0");
+            sb.Append(pad ? ",apad[aout]" : "[aout]");
+        }
+        else if (tracks.Count == 1)
             sb.Append(pad ? "[a0]apad[aout]" : "[a0]anull[aout]");
         else
         {
@@ -171,7 +184,7 @@ public static class FFmpeg
     }
 
     /// <summary>Сведение видеофрагмента со звуком (видео копируется без перекодирования).</summary>
-    public static string MuxSegmentArgs(string video, DateTime? videoStartUtc, IReadOnlyList<RawAudioTrack> tracks, int audioKbps, string outFile)
+    public static string MuxSegmentArgs(string video, DateTime? videoStartUtc, IReadOnlyList<RawAudioTrack> tracks, int audioKbps, string outFile, bool duck = false)
     {
         var sb = new StringBuilder("-hide_banner -y ");
         sb.Append($"-i {Quote(video)} ");
@@ -188,7 +201,7 @@ public static class FFmpeg
             Log.Write($"Сдвиг дорожки {System.IO.Path.GetFileName(t.Path)}: {o:F3} с");
             return o;
         }).ToList();
-        sb.Append("-filter_complex ").Append(Quote(MixFilter(tracks, offsets, 1, pad: true))).Append(' ');
+        sb.Append("-filter_complex ").Append(Quote(MixFilter(tracks, offsets, 1, pad: true, duck))).Append(' ');
         sb.Append($"-map 0:v -map [aout] -c:v copy -c:a aac -b:a {audioKbps}k -shortest -f matroska ").Append(Quote(outFile));
         return sb.ToString();
     }
@@ -216,13 +229,13 @@ public static class FFmpeg
     public static string ConcatListLine(string path) => "file '" + path.Replace("\\", "/").Replace("'", "'\\''") + "'";
 
     /// <summary>Сведение дорожек в MP3.</summary>
-    public static string Mp3Args(IReadOnlyList<RawAudioTrack> tracks, int kbps, string outFile)
+    public static string Mp3Args(IReadOnlyList<RawAudioTrack> tracks, int kbps, string outFile, bool duck = false)
     {
         var sb = new StringBuilder("-hide_banner -y ");
         foreach (var t in tracks) sb.Append(RawInput(t));
         var min = tracks.Min(t => t.StartUtc);
         var offsets = tracks.Select(t => -(t.StartUtc - min).TotalSeconds).ToList();
-        sb.Append("-filter_complex ").Append(Quote(MixFilter(tracks, offsets, 0, pad: false))).Append(' ');
+        sb.Append("-filter_complex ").Append(Quote(MixFilter(tracks, offsets, 0, pad: false, duck))).Append(' ');
         sb.Append($"-map [aout] -c:a libmp3lame -b:a {kbps}k -id3v2_version 3 -metadata encoded_by=EZLITECAM ").Append(Quote(outFile));
         return sb.ToString();
     }
