@@ -16,7 +16,7 @@
 Нужны .NET 8 SDK (с Windows Desktop), NSIS 3 и unzip. Сборка работает и в Linux (EnableWindowsTargeting).
 
 ```
-./build.sh            # → dist/EZLITECAM-Setup-1.0.0.exe
+./build.sh            # → dist/EZLITECAM-Setup-<версия>.exe
 ```
 
 ## Устройство
@@ -29,3 +29,7 @@
 
 ## Лицензии
 FFmpeg (сборка BtbN win64-gpl) — GPLv3, запускается как отдельный процесс. NAudio — MIT. .NET — MIT.
+
+## Версии и история правок
+- Все правки хранятся в этом репозитории (ветка `main`), список изменений — в [CHANGELOG.md](CHANGELOG.md).
+- Номер версии задаётся в `src/EZLITECAM/EZLITECAM.csproj` (`<Version>`), `build.sh`, `installer/ezlitecam.nsi` и `.github/workflows/build.yml`.
