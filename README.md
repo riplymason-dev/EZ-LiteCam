@@ -32,5 +32,5 @@ FFmpeg (сборка BtbN win64-gpl) — GPLv3, запускается как о
 
 ## Версии и история правок
 - Все правки хранятся в этом репозитории (ветка `main`), список изменений — в [CHANGELOG.md](CHANGELOG.md).
-- Номер версии задаётся в `src/EZLITECAM/EZLITECAM.csproj` (`<Version>`), `build.sh`, и `installer/ezlitecam.nsi`.
+- Номер версии задаётся в `src/EZLITECAM/EZLITECAM.csproj` (`<Version>`), `build.sh` и `installer/ezlitecam.nsi`.
 - При каждом обновлении `main` сборка GitHub Actions ставит тег `vX.Y.Z` и создаёт релиз с установщиком (если такого ещё нет).
