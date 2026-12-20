@@ -2,11 +2,21 @@ name: build-and-selftest
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Version
+        shell: pwsh
+        run: |
+          $v = ([xml](Get-Content src/EZLITECAM/EZLITECAM.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          "VERSION=$v" >> $env:GITHUB_ENV
+          Write-Host "Version $v"
       - name: Virtual sound card
         uses: LABSN/sound-ci-helpers@v1
       - uses: actions/setup-dotnet@v4
@@ -52,13 +62,35 @@ jobs:
         shell: pwsh
         run: |
           choco install nsis -y --no-progress
-          & "C:\Program Files (x86)\NSIS\makensis.exe" /V2 /DVERSION=2.2.0 "/DSRCDIR=$PWD\dist\app" "/DOUTFILE=$PWD\dist\EZLITECAM-Setup-2.2.0.exe" installer/ezlitecam.nsi
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /V2 /DVERSION=$env:VERSION "/DSRCDIR=$PWD\dist\app" "/DOUTFILE=$PWD\dist\EZLITECAM-Setup-$env:VERSION.exe" installer/ezlitecam.nsi
       - uses: actions/upload-artifact@v4
         if: always()
+        continue-on-error: true
         with:
           name: selftest
           path: selftest/
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: installer
           path: dist/*.exe
+      - name: Tag and release (main only)
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Versions made before automatic tagging
+          $old = [ordered]@{ 'v1.0.2' = 'be60f27'; 'v2.0.0' = 'c8c8167'; 'v2.1.0' = 'bcff82a' }
+          foreach ($t in $old.Keys) {
+            if (-not (git tag -l $t)) { git tag -a $t $old[$t] -m "EZ Lite Cam $($t.Substring(1))"; git push origin $t }
+          }
+          $tag = "v$env:VERSION"
+          if (-not (git tag -l $tag)) { git tag -a $tag -m "EZ Lite Cam $env:VERSION"; git push origin $tag }
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag "dist/EZLITECAM-Setup-$env:VERSION.exe" --title "EZ Lite Cam $env:VERSION" --notes "Изменения: см. CHANGELOG.md"
+          }
+          exit 0
