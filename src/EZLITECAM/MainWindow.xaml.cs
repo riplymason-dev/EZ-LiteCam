@@ -81,6 +81,8 @@ public partial class MainWindow : Window
         ApplyMode();
         Recalc();
         RefreshRecent();
+        Tabs.SelectedIndex = 0;
+        if (TabStrip.Children[0] is RadioButton first) first.IsChecked = true;
         _ = DetectEncodersAsync();
 
         if (!FFmpeg.Exists)
@@ -634,6 +636,20 @@ public partial class MainWindow : Window
         _s.Save();
     }
 
+    private void OnTabHeader(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioButton rb && int.TryParse(rb.Tag?.ToString(), out var i) && Tabs.SelectedIndex != i)
+            Tabs.SelectedIndex = i;
+    }
+
+    private void OnTabChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (e.OriginalSource != Tabs || TabStrip == null) return;
+        int i = Tabs.SelectedIndex;
+        if (i >= 0 && i < TabStrip.Children.Count && TabStrip.Children[i] is RadioButton rb && rb.IsChecked != true)
+            rb.IsChecked = true;
+    }
+
     private void OnAbout(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
 
     // ================== Проверка микрофона ==================
@@ -818,7 +834,7 @@ public partial class MainWindow : Window
         if (audioOnly && !_s.RecordMic && !_s.RecordSystem)
         {
             Error("Для записи звука включите «Микрофон» и/или «Звук компьютера» на вкладке «Звук».");
-            Tabs.SelectedIndex = 1;
+            Tabs.SelectedIndex = 4; // «Звук»
             return;
         }
         try { Directory.CreateDirectory(_s.OutputFolder); }
@@ -931,7 +947,7 @@ public partial class MainWindow : Window
         ModeScreen.IsEnabled = ModeRegion.IsEnabled = ModeAudio.IsEnabled = idle;
         SourceScreen.IsEnabled = SourceRegion.IsEnabled = idle;
         foreach (TabItem t in Tabs.Items)
-            if (t.Content is UIElement el && t != Tabs.Items[^1]) el.IsEnabled = idle;
+            if (t.Content is UIElement el && Tabs.Items.IndexOf(t) != 1) el.IsEnabled = idle; // «Записи» доступны всегда
         RecBtn.IsEnabled = s is State.Idle or State.Countdown or State.Recording;
         PauseBtn.IsEnabled = s == State.Recording;
         bool rec = s is State.Recording or State.Starting or State.Finishing;
