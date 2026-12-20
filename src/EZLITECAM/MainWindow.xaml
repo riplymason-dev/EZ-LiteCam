@@ -32,33 +32,17 @@
         </Grid.RowDefinitions>
 
         <!-- Заголовок -->
-        <DockPanel Grid.Row="0" Margin="0,0,0,14">
-            <Button DockPanel.Dock="Left" Click="OnAbout" Cursor="Hand" ToolTip="О программе" Background="Transparent" BorderThickness="0" Padding="0">
-                <Button.Template>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="b" Background="Transparent" CornerRadius="10" Padding="6,2,12,2">
-                            <ContentPresenter/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="b" Property="Background" Value="#14FFFFFF"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Button.Template>
-                <StackPanel Orientation="Horizontal">
-                    <Image Source="pack://application:,,,/Assets/logo_mark.png" Height="48" RenderOptions.BitmapScalingMode="HighQuality"/>
-                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                        <TextBlock FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="24" FontWeight="Bold">
-                            <Run Text="EZ" Foreground="White"/><Run Text=" Lite" FontStyle="Italic" FontWeight="SemiBold" Foreground="#22D3F5"/><Run Text=" Cam" Foreground="White"/>
-                        </TextBlock>
-                        <TextBlock Text="SCREEN &amp; AUDIO RECORDER" FontFamily="Bahnschrift Light, Bahnschrift, Segoe UI" FontSize="11"
-                                   Foreground="#9AA8BC" Margin="1,-2,0,0">
-                            <TextBlock.LayoutTransform><ScaleTransform ScaleX="1"/></TextBlock.LayoutTransform>
-                        </TextBlock>
-                    </StackPanel>
-                </StackPanel>
-            </Button>
+        <DockPanel Grid.Row="0" Margin="0,0,0,14" MinHeight="48">
+            <StackPanel x:Name="TabStrip" DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                <RadioButton GroupName="tabs" Style="{StaticResource TabHeader}" Tag="0" Checked="OnTabHeader" Content="📁  Сохранение" ToolTip="Папка для записей и место на диске"/>
+                <RadioButton GroupName="tabs" Style="{StaticResource TabHeader}" Tag="1" Checked="OnTabHeader" Content="🗂  Записи" ToolTip="Ваши последние записи"/>
+                <RadioButton GroupName="tabs" Style="{StaticResource TabHeader}" Tag="2" Checked="OnTabHeader" Content="⚙  Общие" ToolTip="Поведение программы и горячие клавиши"/>
+                <RadioButton GroupName="tabs" Style="{StaticResource TabHeader}" Tag="3" Checked="OnTabHeader" Content="🎬  Видео" ToolTip="Качество, кадры в секунду, разрешение, кодировщик"/>
+                <RadioButton GroupName="tabs" Style="{StaticResource TabHeader}" Tag="4" Checked="OnTabHeader" Content="🎙  Звук" ToolTip="Микрофон, звук компьютера, шумоподавление"/>
+                <Rectangle Width="1" Height="20" Fill="{StaticResource Line}" Margin="8,0,14,0"/>
+                <Button Content="ⓘ  О программе" Click="OnAbout" Padding="12,7" Background="Transparent" BorderBrush="Transparent"
+                        Foreground="{StaticResource Muted}" ToolTip="О программе и разработчике"/>
+            </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                 <Border Background="{StaticResource Panel}" CornerRadius="8" Padding="10,5" Margin="0,0,8,0"
                         ToolTip="Глобальные горячие клавиши работают, даже когда окно EZ Lite Cam свёрнуто.">
@@ -178,7 +162,79 @@
         </Grid>
 
         <!-- Настройки -->
-        <TabControl Grid.Row="2" x:Name="Tabs">
+        <TabControl Grid.Row="2" x:Name="Tabs" Style="{StaticResource HeaderlessTabs}" Margin="0,44,0,0" SelectionChanged="OnTabChanged">
+            <TabItem Header="📁  Сохранение">
+                <StackPanel>
+                    <TextBlock Text="ПАПКА ДЛЯ ЗАПИСЕЙ" Style="{StaticResource SectionTitle}"/>
+                    <DockPanel Margin="0,0,0,10">
+                        <Button Content="Открыть" DockPanel.Dock="Right" Margin="8,0,0,0" Click="OnOpenFolder" ToolTip="Открыть папку в Проводнике"/>
+                        <Button Content="Выбрать папку…" DockPanel.Dock="Right" Margin="8,0,0,0" Style="{StaticResource AccentButton}" Click="OnBrowse"
+                                ToolTip="Выбрать, куда сохранять видео и MP3."/>
+                        <TextBox x:Name="FolderText" IsReadOnly="True"/>
+                    </DockPanel>
+                    <TextBlock x:Name="DiskInfo" Style="{StaticResource MutedText}" Margin="0,0,0,14"/>
+                    <CheckBox x:Name="OpenAfterCheck" Content="Открывать папку после сохранения записи" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"/>
+                    <TextBlock Style="{StaticResource MutedText}" Margin="0,14,0,0" TextWrapping="Wrap"
+                               Text="Имена файлов создаются автоматически: EZLiteCam_ГГГГ-ММ-ДД_ЧЧ-ММ-СС.mp4 (или .mp3). Видео сохраняется в формате MP4 (H.264 + AAC) — открывается на любом компьютере, телефоне и в соцсетях."/>
+                </StackPanel>
+            </TabItem>
+
+            <TabItem Header="🗂  Записи">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Margin="12,0,0,0" Width="150">
+                        <Button Content="Воспроизвести" Margin="0,0,0,8" Click="OnPlayRecent" Style="{StaticResource AccentButton}" ToolTip="Открыть выбранную запись в проигрывателе"/>
+                        <Button Content="Показать в папке" Margin="0,0,0,8" Click="OnShowRecent" ToolTip="Показать файл в Проводнике"/>
+                        <Button Content="Удалить" Margin="0,0,0,8" Click="OnDeleteRecent" ToolTip="Переместить выбранную запись в корзину"/>
+                        <Button Content="Обновить" Click="OnRefreshRecent"/>
+                    </StackPanel>
+                    <Grid>
+                        <ListBox x:Name="RecentList" MouseDoubleClick="OnPlayRecent">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Info}" Style="{StaticResource MutedText}" Margin="12,0,0,0"/>
+                                        <TextBlock Text="{Binding Icon}" Margin="0,0,8,0"/>
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock x:Name="RecentEmpty" Text="Здесь появятся ваши записи." Style="{StaticResource MutedText}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="⚙  Общие">
+                <StackPanel>
+                    <TextBlock Text="ПОВЕДЕНИЕ" Style="{StaticResource SectionTitle}"/>
+                    <CheckBox x:Name="HideAppCheck" Content="Не показывать окно EZ Lite Cam в записи" Checked="OnHideAppChanged" Unchecked="OnHideAppChanged"
+                              ToolTip="Окно программы будет видно вам, но не попадёт в видео (Windows 10 версии 2004 и новее)."/>
+                    <CheckBox x:Name="MinimizeCheck" Content="Сворачивать окно при начале записи" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"
+                              ToolTip="Управлять записью можно с маленькой панели вверху экрана или горячими клавишами."/>
+                    <CheckBox x:Name="CountdownCheck" Content="Обратный отсчёт 3 секунды перед записью" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"/>
+                    <CheckBox x:Name="FrameCheck" Content="Показывать рамку вокруг выбранной области" Checked="OnFrameCheckChanged" Unchecked="OnFrameCheckChanged"
+                              ToolTip="Рамка рисуется снаружи области и не попадает в видео."/>
+                    <TextBlock Text="ГОРЯЧИЕ КЛАВИШИ" Style="{StaticResource SectionTitle}" Margin="0,16,0,8"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="200"/><ColumnDefinition Width="170"/><ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                        <TextBlock Text="Начать запись" Style="{StaticResource Label}"/>
+                        <local:HotkeyBox x:Name="HkStart" Grid.Column="1" Margin="0,0,0,6"/>
+                        <TextBlock Grid.Row="1" Text="Остановить и сохранить" Style="{StaticResource Label}"/>
+                        <local:HotkeyBox x:Name="HkStop" Grid.Row="1" Grid.Column="1" Margin="0,0,0,6"/>
+                        <TextBlock Grid.Row="2" Text="Пауза / продолжить" Style="{StaticResource Label}"/>
+                        <local:HotkeyBox x:Name="HkPause" Grid.Row="2" Grid.Column="1"/>
+                        <Button Grid.Row="0" Grid.Column="2" Content="По умолчанию" HorizontalAlignment="Left" Margin="10,0,0,6" Click="OnHotkeysDefault"
+                                ToolTip="Вернуть F9 — запись/стоп, F10 — пауза."/>
+                    </Grid>
+                    <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,8,0,0"
+                               Text="Щёлкните по полю и нажмите нужное сочетание (например, F9 или Ctrl+Shift+R). Если «Начать» и «Остановить» на одной клавише, она работает как переключатель. Клавиши срабатывают из любой программы."/>
+                    <TextBlock x:Name="HotkeyWarn" Foreground="#EAB308" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+                </StackPanel>
+            </TabItem>
+
             <TabItem Header="🎬  Видео">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <Grid>
@@ -323,78 +379,6 @@
                 </ScrollViewer>
             </TabItem>
 
-            <TabItem Header="📁  Сохранение">
-                <StackPanel>
-                    <TextBlock Text="ПАПКА ДЛЯ ЗАПИСЕЙ" Style="{StaticResource SectionTitle}"/>
-                    <DockPanel Margin="0,0,0,10">
-                        <Button Content="Открыть" DockPanel.Dock="Right" Margin="8,0,0,0" Click="OnOpenFolder" ToolTip="Открыть папку в Проводнике"/>
-                        <Button Content="Выбрать папку…" DockPanel.Dock="Right" Margin="8,0,0,0" Style="{StaticResource AccentButton}" Click="OnBrowse"
-                                ToolTip="Выбрать, куда сохранять видео и MP3."/>
-                        <TextBox x:Name="FolderText" IsReadOnly="True"/>
-                    </DockPanel>
-                    <TextBlock x:Name="DiskInfo" Style="{StaticResource MutedText}" Margin="0,0,0,14"/>
-                    <CheckBox x:Name="OpenAfterCheck" Content="Открывать папку после сохранения записи" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"/>
-                    <TextBlock Style="{StaticResource MutedText}" Margin="0,14,0,0" TextWrapping="Wrap"
-                               Text="Имена файлов создаются автоматически: EZLiteCam_ГГГГ-ММ-ДД_ЧЧ-ММ-СС.mp4 (или .mp3). Видео сохраняется в формате MP4 (H.264 + AAC) — открывается на любом компьютере, телефоне и в соцсетях."/>
-                </StackPanel>
-            </TabItem>
-
-            <TabItem Header="⚙  Общие">
-                <StackPanel>
-                    <TextBlock Text="ПОВЕДЕНИЕ" Style="{StaticResource SectionTitle}"/>
-                    <CheckBox x:Name="HideAppCheck" Content="Не показывать окно EZ Lite Cam в записи" Checked="OnHideAppChanged" Unchecked="OnHideAppChanged"
-                              ToolTip="Окно программы будет видно вам, но не попадёт в видео (Windows 10 версии 2004 и новее)."/>
-                    <CheckBox x:Name="MinimizeCheck" Content="Сворачивать окно при начале записи" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"
-                              ToolTip="Управлять записью можно с маленькой панели вверху экрана или горячими клавишами."/>
-                    <CheckBox x:Name="CountdownCheck" Content="Обратный отсчёт 3 секунды перед записью" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"/>
-                    <CheckBox x:Name="FrameCheck" Content="Показывать рамку вокруг выбранной области" Checked="OnFrameCheckChanged" Unchecked="OnFrameCheckChanged"
-                              ToolTip="Рамка рисуется снаружи области и не попадает в видео."/>
-                    <TextBlock Text="ГОРЯЧИЕ КЛАВИШИ" Style="{StaticResource SectionTitle}" Margin="0,16,0,8"/>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="200"/><ColumnDefinition Width="170"/><ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-                        <TextBlock Text="Начать запись" Style="{StaticResource Label}"/>
-                        <local:HotkeyBox x:Name="HkStart" Grid.Column="1" Margin="0,0,0,6"/>
-                        <TextBlock Grid.Row="1" Text="Остановить и сохранить" Style="{StaticResource Label}"/>
-                        <local:HotkeyBox x:Name="HkStop" Grid.Row="1" Grid.Column="1" Margin="0,0,0,6"/>
-                        <TextBlock Grid.Row="2" Text="Пауза / продолжить" Style="{StaticResource Label}"/>
-                        <local:HotkeyBox x:Name="HkPause" Grid.Row="2" Grid.Column="1"/>
-                        <Button Grid.Row="0" Grid.Column="2" Content="По умолчанию" HorizontalAlignment="Left" Margin="10,0,0,6" Click="OnHotkeysDefault"
-                                ToolTip="Вернуть F9 — запись/стоп, F10 — пауза."/>
-                    </Grid>
-                    <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,8,0,0"
-                               Text="Щёлкните по полю и нажмите нужное сочетание (например, F9 или Ctrl+Shift+R). Если «Начать» и «Остановить» на одной клавише, она работает как переключатель. Клавиши срабатывают из любой программы."/>
-                    <TextBlock x:Name="HotkeyWarn" Foreground="#EAB308" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
-                </StackPanel>
-            </TabItem>
-
-            <TabItem Header="🗂  Записи">
-                <DockPanel>
-                    <StackPanel DockPanel.Dock="Right" Margin="12,0,0,0" Width="150">
-                        <Button Content="Воспроизвести" Margin="0,0,0,8" Click="OnPlayRecent" Style="{StaticResource AccentButton}" ToolTip="Открыть выбранную запись в проигрывателе"/>
-                        <Button Content="Показать в папке" Margin="0,0,0,8" Click="OnShowRecent" ToolTip="Показать файл в Проводнике"/>
-                        <Button Content="Удалить" Margin="0,0,0,8" Click="OnDeleteRecent" ToolTip="Переместить выбранную запись в корзину"/>
-                        <Button Content="Обновить" Click="OnRefreshRecent"/>
-                    </StackPanel>
-                    <Grid>
-                        <ListBox x:Name="RecentList" MouseDoubleClick="OnPlayRecent">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <DockPanel>
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Info}" Style="{StaticResource MutedText}" Margin="12,0,0,0"/>
-                                        <TextBlock Text="{Binding Icon}" Margin="0,0,8,0"/>
-                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                                    </DockPanel>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                        <TextBlock x:Name="RecentEmpty" Text="Здесь появятся ваши записи." Style="{StaticResource MutedText}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Grid>
-                </DockPanel>
-            </TabItem>
         </TabControl>
 
         <!-- Оценка размера файла -->
