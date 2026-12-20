@@ -36,6 +36,18 @@ jobs:
           }
           Select-String -Path selftest/ezlitecam.log -Pattern 'Звук |tone|device|Сдвиг|Фрагмент|ffmpeg#\d+ завершён|Сведение|ОШИБКА' | ForEach-Object { Write-Host "LOG $($_.Line)" }
           if ($p.ExitCode -ne 0) { Get-Content selftest/ezlitecam.log -Tail 200; exit 1 }
+      - name: UI smoke test (main window starts)
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist/app/EZLITECAM.exe -PassThru
+          Start-Sleep -Seconds 20
+          $log = Get-ChildItem "$env:LOCALAPPDATA\EZLITECAM\logs" -Filter *.log | Sort-Object LastWriteTime | Select-Object -Last 1
+          $bad = Select-String -Path $log.FullName -Pattern 'Необработанная|ОШИБКА' -SimpleMatch:$false
+          if ($p.HasExited) { Write-Host "UI exited with code $($p.ExitCode)"; Get-Content $log.FullName -Tail 50; exit 1 }
+          if ($bad) { $bad | ForEach-Object { Write-Host "UIERR $($_.Line)" }; Stop-Process -Id $p.Id -Force; exit 1 }
+          Write-Host "UI OK: window '$((Get-Process -Id $p.Id).MainWindowTitle)'"
+          Stop-Process -Id $p.Id -Force
       - name: Installer
         shell: pwsh
         run: |
