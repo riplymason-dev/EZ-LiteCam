@@ -49,7 +49,7 @@ public sealed class AppSettings
 
     // Общие
     public bool HideAppFromCapture { get; set; } = true;
-    public bool MinimizeOnRecord { get; set; } = false;
+    public bool HideOnRecord { get; set; } = true;       // прятать окно программы, как только началась запись
     public bool ShowRecordingFrame { get; set; } = true;
     public bool CountdownEnabled { get; set; } = true;
     public int PlannedMinutes { get; set; } = 10;

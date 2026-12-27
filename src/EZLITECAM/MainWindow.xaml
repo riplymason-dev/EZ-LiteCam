@@ -209,7 +209,7 @@
                     <TextBlock Text="ПОВЕДЕНИЕ" Style="{StaticResource SectionTitle}"/>
                     <CheckBox x:Name="HideAppCheck" Content="Не показывать окно EZ Lite Cam в записи" Checked="OnHideAppChanged" Unchecked="OnHideAppChanged"
                               ToolTip="Окно программы будет видно вам, но не попадёт в видео (Windows 10 версии 2004 и новее)."/>
-                    <CheckBox x:Name="MinimizeCheck" Content="Сворачивать окно при начале записи" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"
+                    <CheckBox x:Name="MinimizeCheck" Content="Прятать окно программы, когда начинается запись" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"
                               ToolTip="Управлять записью можно с маленькой панели вверху экрана или горячими клавишами."/>
                     <CheckBox x:Name="CountdownCheck" Content="Обратный отсчёт 3 секунды перед записью" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"/>
                     <CheckBox x:Name="FrameCheck" Content="Показывать рамку вокруг выбранной области" Checked="OnFrameCheckChanged" Unchecked="OnFrameCheckChanged"

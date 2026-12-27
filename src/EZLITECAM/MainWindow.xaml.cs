@@ -211,7 +211,7 @@ public partial class MainWindow : Window
         FolderText.Text = _s.OutputFolder;
         OpenAfterCheck.IsChecked = _s.OpenFolderAfter;
         HideAppCheck.IsChecked = _s.HideAppFromCapture;
-        MinimizeCheck.IsChecked = _s.MinimizeOnRecord;
+        MinimizeCheck.IsChecked = _s.HideOnRecord;
         CountdownCheck.IsChecked = _s.CountdownEnabled;
         FrameCheck.IsChecked = _s.ShowRecordingFrame;
         PlannedText.Text = _s.PlannedMinutes.ToString();
@@ -249,7 +249,7 @@ public partial class MainWindow : Window
 
         _s.OpenFolderAfter = OpenAfterCheck.IsChecked == true;
         _s.HideAppFromCapture = HideAppCheck.IsChecked == true;
-        _s.MinimizeOnRecord = MinimizeCheck.IsChecked == true;
+        _s.HideOnRecord = MinimizeCheck.IsChecked == true;
         _s.CountdownEnabled = CountdownCheck.IsChecked == true;
         _s.ShowRecordingFrame = FrameCheck.IsChecked == true;
         if (int.TryParse(PlannedText.Text, out var pm) && pm > 0) _s.PlannedMinutes = Math.Min(pm, 100000);
@@ -887,7 +887,7 @@ public partial class MainWindow : Window
         _toolbar.PauseClicked += () => OnPauseClick(this, new RoutedEventArgs());
         _toolbar.StopClicked += () => OnRecClick(this, new RoutedEventArgs());
         _toolbar.Show();
-        if (_s.MinimizeOnRecord) WindowState = WindowState.Minimized;
+        if (_s.HideOnRecord) WindowState = WindowState.Minimized;
         UpdateRecordingUi();
     }
 
@@ -901,7 +901,7 @@ public partial class MainWindow : Window
         _clicks = null;
         _toolbar?.Close();
         _toolbar = null;
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        if (WindowState == WindowState.Minimized) { WindowState = WindowState.Normal; Activate(); }
 
         string? path = null;
         string? error = null;
