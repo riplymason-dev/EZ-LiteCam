@@ -32,7 +32,7 @@ public sealed class AppSettings
     // Звук
     public bool RecordMic { get; set; } = true;
     public string? MicDeviceId { get; set; }
-    public double MicVolume { get; set; } = 1.0;        // 0..4 (до 400 %)
+    public double MicVolume { get; set; } = 7.94;       // множитель; 7,94 (+18 дБ) = «50» на шкале микрофона
     public int MicNoiseSuppression { get; set; } = 0;   // 0 выкл, 1 слабое, 2 среднее, 3 сильное
     public bool MicAutoGain { get; set; } = false;
     public bool RecordSystem { get; set; } = true;
@@ -44,7 +44,6 @@ public sealed class AppSettings
     public bool FollowWindowsVolume { get; set; } = false;  // звук ПК в записи как в колонках
     [JsonPropertyName("DuckSystemAudio2")]
     public bool DuckSystemAudio { get; set; } = false;      // приглушать звук ПК, когда говорят в микрофон
-    public bool EchoCancel { get; set; } = false;           // убирать из микрофона звук колонок (эхоподавление)
     public int AudioBitrateKbps { get; set; } = 192;    // AAC в MP4
     public int Mp3BitrateKbps { get; set; } = 192;      // MP3 в режиме «Только звук»
 
@@ -54,7 +53,9 @@ public sealed class AppSettings
     public string HotkeyPause { get; set; } = "F10";
 
     // Общие
-    public bool HideAppFromCapture { get; set; } = true;
+    // С 2.6.0 по умолчанию выключено (новое имя в файле настроек): окно программы видно на скриншотах и в видео
+    [JsonPropertyName("HideAppFromCapture2")]
+    public bool HideAppFromCapture { get; set; } = false;
     public bool HideOnRecord { get; set; } = true;       // прятать окно программы, как только началась запись
     public bool ShowRecordingFrame { get; set; } = true;
     public bool CountdownEnabled { get; set; } = true;

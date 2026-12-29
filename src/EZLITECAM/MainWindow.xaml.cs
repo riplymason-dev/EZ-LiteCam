@@ -71,7 +71,7 @@ public partial class MainWindow : Window
         SourceInitialized += OnSourceInitialized;
         Loaded += OnLoaded;
         Closing += OnClosing;
-        StateChanged += (_, _) => { if (WindowState != WindowState.Minimized) Native.SetExcludeFromCapture(this, _s.HideAppFromCapture); };
+        StateChanged += (_, _) => { if (WindowState != WindowState.Minimized) ApplyCaptureExclusion(); };
     }
 
     // ================== Инициализация ==================
@@ -203,13 +203,12 @@ public partial class MainWindow : Window
 
         MicCheck.IsChecked = _s.RecordMic;
         SysCheck.IsChecked = _s.RecordSystem;
-        MicVol.Value = VolScale.ToPos(_s.MicVolume);
+        MicVol.Value = VolScale.MicPos(_s.MicVolume);
         NoiseBox.SelectedIndex = Math.Clamp(_s.MicNoiseSuppression, 0, 3);
         AutoGainCheck.IsChecked = _s.MicAutoGain;
         SysVol.Value = VolScale.ToPos(_s.SystemVolume);
         FollowVolCheck.IsChecked = _s.FollowWindowsVolume;
         DuckCheck.IsChecked = _s.DuckSystemAudio;
-        EchoCheck.IsChecked = _s.EchoCancel;
         SyncQuickPanel();
         AacBox.SelectedIndex = Math.Max(0, Array.IndexOf(AudioRates, _s.AudioBitrateKbps) is var a && a >= 0 ? a : 3);
         Mp3Box.SelectedIndex = Math.Max(0, Array.IndexOf(AudioRates, _s.Mp3BitrateKbps) is var b && b >= 0 ? b : 3);
@@ -250,7 +249,6 @@ public partial class MainWindow : Window
         _s.SystemVolume = Math.Round(SysGain, 4);
         _s.FollowWindowsVolume = FollowVolCheck.IsChecked == true;
         _s.DuckSystemAudio = DuckCheck.IsChecked == true;
-        _s.EchoCancel = EchoCheck.IsChecked == true;
         _s.AudioBitrateKbps = AudioRates[Math.Max(0, AacBox.SelectedIndex)];
         _s.Mp3BitrateKbps = AudioRates[Math.Max(0, Mp3Box.SelectedIndex)];
 
@@ -281,7 +279,7 @@ public partial class MainWindow : Window
     {
         var h = new WindowInteropHelper(this).Handle;
         try { int dark = 1; DwmSetWindowAttribute(h, 20, ref dark, 4); } catch { }
-        Native.SetExcludeFromCapture(this, _s.HideAppFromCapture);
+        ApplyCaptureExclusion();
         HwndSource.FromHwnd(h)?.AddHook(WndProc);
         RegisterHotkeys();
     }
@@ -478,7 +476,7 @@ public partial class MainWindow : Window
     {
         if (_loading) return;
         if (_micTest != null && (sender == MicBox || sender == MicCheck)) StopMicTest();
-        if (sender == MicCheck || sender == SysCheck || sender == EchoCheck) SyncQuickPanel();
+        if (sender == MicCheck || sender == SysCheck) SyncQuickPanel();
         ReadUiToSettings();
         if (_pvMic != null || _pvSys != null)
             if (sender == MicCheck || sender == SysCheck || sender == MicBox || sender == SysBox || sender == FollowVolCheck) StartLevels();
@@ -505,7 +503,7 @@ public partial class MainWindow : Window
         _s.Save();
     }
 
-    private double MicGain => VolScale.ToGain(MicVol.Value);
+    private double MicGain => VolScale.MicGain(MicVol.Value);
     private double SysGain => VolScale.ToGain(SysVol.Value);
 
     private void OnVolChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -542,9 +540,6 @@ public partial class MainWindow : Window
         if (MicQuick == null) return;
         MicQuick.IsChecked = MicCheck.IsChecked == true;
         SysQuick.IsChecked = SysCheck.IsChecked == true;
-        EchoQuick.IsChecked = EchoCheck.IsChecked == true;
-        // эхоподавление имеет смысл, только когда пишутся и микрофон, и звук компьютера
-        EchoQuick.Opacity = MicCheck.IsChecked == true && SysCheck.IsChecked == true ? 1 : 0.45;
         MicQuickVol.Value = MicVol.Value;
         SysQuickVol.Value = SysVol.Value;
         MicQuickVol.Opacity = MicCheck.IsChecked == true ? 1 : 0.45;
@@ -556,8 +551,7 @@ public partial class MainWindow : Window
     {
         // переключатели справа и на вкладке «Звук» — одно и то же
         if (sender == MicQuick) MicCheck.IsChecked = MicQuick.IsChecked == true;
-        else if (sender == SysQuick) SysCheck.IsChecked = SysQuick.IsChecked == true;
-        else EchoCheck.IsChecked = EchoQuick.IsChecked == true;
+        else SysCheck.IsChecked = SysQuick.IsChecked == true;
     }
 
     private void OnQuickVolChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -653,9 +647,16 @@ public partial class MainWindow : Window
     {
         if (_loading) return;
         ReadUiToSettings();
-        Native.SetExcludeFromCapture(this, _s.HideAppFromCapture);
+        ApplyCaptureExclusion();
         _s.Save();
     }
+
+    /// <summary>
+    /// Окно прячется от захвата экрана только во время записи и только если включена опция:
+    /// в остальное время его видно на скриншотах и в других программах записи.
+    /// </summary>
+    private void ApplyCaptureExclusion() =>
+        Native.SetExcludeFromCapture(this, _s.HideAppFromCapture && _state != State.Idle);
 
     private void OnFrameCheckChanged(object sender, RoutedEventArgs e)
     {
@@ -1085,8 +1086,9 @@ public partial class MainWindow : Window
             if (t.Content is UIElement el && Tabs.Items.IndexOf(t) != 1) el.IsEnabled = idle; // «Записи» доступны всегда
         RecBtn.IsEnabled = s is State.Idle or State.Countdown or State.Recording;
         PauseBtn.IsEnabled = s == State.Recording;
+        ApplyCaptureExclusion();
         // включить/выключить источник можно только до записи, громкость — всегда
-        MicQuick.IsEnabled = SysQuick.IsEnabled = EchoQuick.IsEnabled = LevelsBtn.IsEnabled = idle;
+        MicQuick.IsEnabled = SysQuick.IsEnabled = LevelsBtn.IsEnabled = idle;
         bool rec = s is State.Recording or State.Starting or State.Finishing;
         RecLabel.Visibility = rec ? Visibility.Collapsed : Visibility.Visible;
         StopIcon.Visibility = rec ? Visibility.Visible : Visibility.Collapsed;

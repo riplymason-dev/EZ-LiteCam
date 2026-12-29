@@ -37,17 +37,22 @@ public sealed record RawAudioTrack(string Path, string FfmpegFormat, int SampleR
 public readonly record struct GainPoint(double Time, double Gain);
 
 /// <summary>
-/// Понятная шкала громкости 0–100: 0 — тишина, 50 — как есть (без изменений), 100 — максимум (+18 дБ).
-/// Шаг в децибелах, поэтому каждое деление слышно одинаково.
+/// Понятная шкала громкости 0–100, шаг в децибелах (каждое деление слышно одинаково).
+/// Звук компьютера: 0 — тишина, 50 — как есть, 100 — +18 дБ.
+/// Микрофон: встроенные микрофоны тихие, поэтому 50 — уже +18 дБ (бывший максимум), 100 — +36 дБ.
 /// </summary>
 public static class VolScale
 {
-    public const double DbPerStep = 0.36;   // (100 − 50) × 0,36 = +18 дБ
-    public const double MaxGain = 7.95;
+    public const double DbPerStep = 0.36;   // (100 − 50) × 0,36 = 18 дБ
+    public const double MicOffsetDb = 18;
+    public const double MaxGain = 64;
 
-    public static double ToGain(double pos) =>
-        pos <= 0.5 ? 0 : Math.Pow(10, (Math.Clamp(pos, 0, 100) - 50) * DbPerStep / 20);
+    public static double ToGain(double pos, double offsetDb = 0) =>
+        pos <= 0.5 ? 0 : Math.Pow(10, ((Math.Clamp(pos, 0, 100) - 50) * DbPerStep + offsetDb) / 20);
 
-    public static double ToPos(double gain) =>
-        gain <= 0.0001 ? 0 : Math.Clamp(Math.Round(50 + 20 * Math.Log10(gain) / DbPerStep), 1, 100);
+    public static double ToPos(double gain, double offsetDb = 0) =>
+        gain <= 0.0001 ? 0 : Math.Clamp(Math.Round(50 + (20 * Math.Log10(gain) - offsetDb) / DbPerStep), 1, 100);
+
+    public static double MicGain(double pos) => ToGain(pos, MicOffsetDb);
+    public static double MicPos(double gain) => ToPos(gain, MicOffsetDb);
 }

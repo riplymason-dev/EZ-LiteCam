@@ -138,47 +138,12 @@ public static class FFmpeg
     /// <summary>
     /// Фильтр смешивания дорожек. offsetsSec[i] &gt; 0 — отрезать начало, &lt; 0 — добавить тишину в начало.
     /// </summary>
-    private static string MixFilter(IReadOnlyList<RawAudioTrack> tracks, IReadOnlyList<double> offsetsSec, int firstInput, bool pad, bool duck = false, bool aec = false)
+    private static string MixFilter(IReadOnlyList<RawAudioTrack> tracks, IReadOnlyList<double> offsetsSec, int firstInput, bool pad, bool duck = false)
     {
         var sb = new StringBuilder();
-        int mi = -1, si = -1;
-        for (int i = 0; i < tracks.Count; i++) { if (tracks[i].IsMic) mi = i; else si = i; }
-        bool echo = aec && mi >= 0 && si >= 0 && tracks.Count == 2;
-        double d = 0;
-        if (echo)
-        {
-            // Эхоподавление: адаптивный фильтр (NLMS) учится, как музыка из колонок звучит в микрофоне,
-            // и вычитает её. Опорный сигнал — чистый звук компьютера. Задержку «колонки → микрофон»
-            // измеряем по самой записи: по меткам времени она известна лишь примерно, а опоздавший
-            // опорный сигнал фильтр вычесть не может и сам добавляет эхо.
-            double d0 = offsetsSec[si] - offsetsSec[mi];
-            var est = EchoAlign.Estimate(tracks[mi], tracks[si], d0);
-            if (est is { Found: true })
-            {
-                // 10 мс запаса до прихода эха, дальше фильтр покрывает ~160 мс отражений комнаты
-                d = d0 - est.Delay + 0.01;
-                Log.Write($"Эхоподавление: эхо найдено, задержка {est.Delay * 1000:F1} мс, уверенность {est.Confidence:F1}");
-            }
-            else
-            {
-                echo = false;
-                Log.Write(est == null
-                    ? "Эхоподавление: задержку измерить не удалось — микрофон без изменений"
-                    : $"Эхоподавление: эха колонок в микрофоне не найдено (уверенность {est.Confidence:F1}) — микрофон без изменений");
-            }
-        }
-        if (echo)
-        {
-            sb.Append($"[{firstInput + si}:a]asplit=2[sys_in][sys_ref0];");
-            sb.Append("[sys_ref0]aresample=24000,aformat=sample_fmts=fltp:sample_rates=24000:channel_layouts=mono");
-            sb.Append(Shift(d)).Append(",apad[sys_ref];");
-            sb.Append($"[{firstInput + mi}:a]aresample=24000,aformat=sample_fmts=fltp:sample_rates=24000:channel_layouts=mono[mic_d];");
-            sb.Append("[sys_ref][mic_d]anlms=order=4096:mu=0.2:eps=1:out_mode=o[mic_in];"); // out_mode=o — сигнал микрофона за вычетом эха
-        }
         for (int i = 0; i < tracks.Count; i++)
         {
-            string src = !echo ? $"[{firstInput + i}:a]" : i == mi ? "[mic_in]" : "[sys_in]";
-            sb.Append(src).Append("aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo");
+            sb.Append($"[{firstInput + i}:a]aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo");
             // громкость и обработка — до сдвига, чтобы время изменений громкости совпадало со временем в файле.
             // Громкость — первой: шумоподавление и шумовой порог работают уже с нормальным уровнем голоса
             // (иначе тихий микрофон «съедался» вместе с шумом и голос становился рваным).
@@ -255,7 +220,7 @@ public static class FFmpeg
     }
 
     /// <summary>Сведение видеофрагмента со звуком (видео копируется без перекодирования).</summary>
-    public static string MuxSegmentArgs(string video, DateTime? videoStartUtc, IReadOnlyList<RawAudioTrack> tracks, int audioKbps, string outFile, bool duck = false, bool aec = false)
+    public static string MuxSegmentArgs(string video, DateTime? videoStartUtc, IReadOnlyList<RawAudioTrack> tracks, int audioKbps, string outFile, bool duck = false)
     {
         var sb = new StringBuilder("-hide_banner -y ");
         sb.Append($"-i {Quote(video)} ");
@@ -272,7 +237,7 @@ public static class FFmpeg
             Log.Write($"Сдвиг дорожки {System.IO.Path.GetFileName(t.Path)}: {o:F3} с");
             return o;
         }).ToList();
-        sb.Append("-filter_complex ").Append(Quote(MixFilter(tracks, offsets, 1, pad: true, duck, aec))).Append(' ');
+        sb.Append("-filter_complex ").Append(Quote(MixFilter(tracks, offsets, 1, pad: true, duck))).Append(' ');
         sb.Append($"-map 0:v -map [aout] -c:v copy -c:a aac -b:a {audioKbps}k -shortest -f matroska ").Append(Quote(outFile));
         return sb.ToString();
     }
@@ -301,13 +266,13 @@ public static class FFmpeg
     public static string ConcatListLine(string path) => "file '" + path.Replace("\\", "/").Replace("'", "'\\''") + "'";
 
     /// <summary>Сведение дорожек в MP3.</summary>
-    public static string Mp3Args(IReadOnlyList<RawAudioTrack> tracks, int kbps, string outFile, bool duck = false, bool aec = false)
+    public static string Mp3Args(IReadOnlyList<RawAudioTrack> tracks, int kbps, string outFile, bool duck = false)
     {
         var sb = new StringBuilder("-hide_banner -y ");
         foreach (var t in tracks) sb.Append(RawInput(t));
         var min = tracks.Min(t => t.StartUtc);
         var offsets = tracks.Select(t => -(t.StartUtc - min).TotalSeconds).ToList();
-        sb.Append("-filter_complex ").Append(Quote(MixFilter(tracks, offsets, 0, pad: false, duck, aec))).Append(' ');
+        sb.Append("-filter_complex ").Append(Quote(MixFilter(tracks, offsets, 0, pad: false, duck))).Append(' ');
         sb.Append($"-map [aout] -c:a libmp3lame -b:a {kbps}k -id3v2_version 3 -metadata encoded_by=EZLITECAM ").Append(Quote(outFile));
         return sb.ToString();
     }

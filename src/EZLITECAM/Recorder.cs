@@ -266,7 +266,7 @@ public sealed class VideoRecorder : RecorderBase
             progress.Report(_segments.Count > 1 ? $"Сведение звука ({i}/{_segments.Count})…" : "Сведение звука…");
             var muxed = Path.Combine(TempDir, $"mux{i:D3}.mkv");
             Log.Write($"Сведение фрагмента {i}: видео {SafeLen(seg.Video)} байт, дорожек {seg.Tracks.Count}");
-            var (code, log) = await FFmpeg.RunAsync(FFmpeg.MuxSegmentArgs(seg.Video, seg.VideoStartUtc, seg.Tracks, S.AudioBitrateKbps, muxed, S.DuckSystemAudio, S.EchoCancel));
+            var (code, log) = await FFmpeg.RunAsync(FFmpeg.MuxSegmentArgs(seg.Video, seg.VideoStartUtc, seg.Tracks, S.AudioBitrateKbps, muxed, S.DuckSystemAudio));
             if (code != 0 || !File.Exists(muxed))
             {
                 // Звук не свёлся — сохраняем хотя бы видео.
@@ -353,7 +353,7 @@ public sealed class AudioRecorder : RecorderBase
         if (tracks.Count == 0) { CleanupTemp(); throw new InvalidOperationException("Звук не был записан (тишина или устройство недоступно)."); }
         progress.Report("Сохранение MP3…");
         var outPath = UniquePath(OutputPath);
-        var (code, log) = await FFmpeg.RunAsync(FFmpeg.Mp3Args(tracks, S.Mp3BitrateKbps, outPath, S.DuckSystemAudio, S.EchoCancel));
+        var (code, log) = await FFmpeg.RunAsync(FFmpeg.Mp3Args(tracks, S.Mp3BitrateKbps, outPath, S.DuckSystemAudio));
         if (code != 0 || !File.Exists(outPath))
             throw new InvalidOperationException("Не удалось сохранить MP3. Временные файлы оставлены в папке:\n" + TempDir + "\n\n" + VideoRecorder.ShortLog(log));
         CleanupTemp();

@@ -158,7 +158,7 @@
                                           ToolTip="Записывать микрофон (ваш голос). Выключите, если записываете только музыку или звук с экрана."/>
                             </DockPanel>
                             <Slider x:Name="MicQuickVol" Margin="0,4,0,0" Minimum="0" Maximum="100" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="OnQuickVolChanged"
-                                    ToolTip="Громкость микрофона в записи: 0 — тишина, 50 — как есть, 100 — максимум. Можно менять прямо во время записи."/>
+                                    ToolTip="Громкость микрофона в записи: 0 — тишина, 50 — обычно (подходит встроенному микрофону), 100 — максимум. Можно менять прямо во время записи."/>
                             <ProgressBar x:Name="MicMeter" Style="{StaticResource Meter}" Height="7" Margin="0,3,0,0"
                                          ToolTip="Уровень микрофона. Голос должен доходить примерно до 2/3 полосы; красный край — перегруз."/>
 
@@ -172,9 +172,6 @@
                                     ToolTip="Громкость звука компьютера (музыки) в записи: 0 — тишина, 50 — как есть, 100 — максимум. Можно менять прямо во время записи."/>
                             <ProgressBar x:Name="SysMeter" Style="{StaticResource Meter}" Height="7" Margin="0,3,0,0"
                                          ToolTip="Уровень звука компьютера, как он попадёт в запись."/>
-
-                            <CheckBox x:Name="EchoQuick" Margin="0,10,0,0" Click="OnQuickToggle" FontSize="12" Content="Убирать музыку колонок из микрофона"
-                                      ToolTip="Эхоподавление. Включите, если микрофон и колонки в одном корпусе (моноблок, ноутбук) и вы говорите под музыку без наушников: программа вычтет музыку из микрофона при сохранении."/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -227,8 +224,8 @@
             <TabItem Header="⚙  Общие">
                 <StackPanel>
                     <TextBlock Text="ПОВЕДЕНИЕ" Style="{StaticResource SectionTitle}"/>
-                    <CheckBox x:Name="HideAppCheck" Content="Не показывать окно EZ Lite Cam в записи" Checked="OnHideAppChanged" Unchecked="OnHideAppChanged"
-                              ToolTip="Окно программы будет видно вам, но не попадёт в видео (Windows 10 версии 2004 и новее)."/>
+                    <CheckBox x:Name="HideAppCheck" Content="Не показывать окно EZ Lite Cam в видео во время записи" Checked="OnHideAppChanged" Unchecked="OnHideAppChanged"
+                              ToolTip="Если включить, окно программы во время записи будет видно вам, но не попадёт в видео. Когда запись не идёт, окно всегда видно на скриншотах. По умолчанию выключено — окно записывается как обычное."/>
                     <CheckBox x:Name="MinimizeCheck" Content="Прятать окно программы, когда начинается запись" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"
                               ToolTip="Управлять записью можно с маленькой панели вверху экрана или горячими клавишами."/>
                     <CheckBox x:Name="CountdownCheck" Content="Обратный отсчёт 3 секунды перед записью" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"/>
@@ -339,8 +336,8 @@
                                     <TextBlock Text="Громкость" Style="{StaticResource MutedText}"/>
                                 </DockPanel>
                                 <Slider x:Name="MicVol" Minimum="0" Maximum="100" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="OnVolChanged"
-                                        ToolTip="Громкость микрофона: 0 — тишина, 50 — без изменений, 100 — максимум для тихих микрофонов. Громкий голос автоматически сжимается, чтобы не было перегруза и хрипа."/>
-                                <TextBlock Text="0 — тишина · 50 — как есть · 100 — максимум" Style="{StaticResource MutedText}" FontSize="11"/>
+                                        ToolTip="Громкость микрофона: 0 — тишина, 50 — обычно (подходит встроенному микрофону), 100 — максимум для очень тихих микрофонов. Громкий голос автоматически сжимается, чтобы не было перегруза и хрипа."/>
+                                <TextBlock Text="0 — тишина · 50 — обычно · 100 — максимум" Style="{StaticResource MutedText}" FontSize="11"/>
 
                                 <Border Background="{StaticResource Panel2}" CornerRadius="10" Padding="12,10" Margin="0,10,0,0">
                                     <StackPanel>
@@ -372,11 +369,6 @@
                                           ToolTip="Автоматически выравнивает громкость: тихая речь становится громче, громкая — не перегружает запись. Пока оно включено, ползунок громкости микрофона почти не влияет на итог."/>
                                 <TextBlock Style="{StaticResource MutedText}" FontSize="11" TextWrapping="Wrap" Margin="48,0,0,0"
                                            Text="Выравнивает тихую и громкую речь. Пока включено, ползунок громкости почти не влияет."/>
-
-                                <CheckBox x:Name="EchoCheck" Content="Эхоподавление: убирать музыку колонок" Margin="0,12,0,0" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"
-                                          ToolTip="Программа вычитает из микрофона то, что играет в колонках (как в Zoom). Работает, когда записываются и микрофон, и звук компьютера."/>
-                                <TextBlock Style="{StaticResource MutedText}" FontSize="11" TextWrapping="Wrap" Margin="48,0,0,0"
-                                           Text="Для моноблока или ноутбука без наушников: музыка из колонок не попадёт в микрофон второй раз. Нужны оба источника — микрофон и звук компьютера. Сохранение займёт чуть дольше; в наушниках не нужно."/>
                             </StackPanel>
                         </Border>
 
