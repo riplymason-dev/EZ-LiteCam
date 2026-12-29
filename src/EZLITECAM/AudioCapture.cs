@@ -52,7 +52,8 @@ public sealed class AudioCapture : IDisposable
     private readonly WasapiOut? _silence;   // держит loopback «живым», когда ничего не играет
     private readonly FileStream _file;
     private readonly object _lock = new();
-    private readonly double _volume;
+    private double _gain;                       // текущая громкость (меняется на лету)
+    private readonly List<GainPoint> _gains = new(); // когда и как меняли громкость (время в файле)
     private DateTime? _startUtc;
     private volatile bool _paused;
     private bool _stopped;
@@ -78,6 +79,29 @@ public sealed class AudioCapture : IDisposable
 
     public bool Paused { get => _paused; set => _paused = value; }
 
+    /// <summary>
+    /// Громкость дорожки (1 = 100 %). Можно менять во время записи: изменение запоминается
+    /// с отметкой времени и применяется при сведении с этого места.
+    /// </summary>
+    public double Gain
+    {
+        get => _gain;
+        set
+        {
+            value = Math.Clamp(value, 0, 4);
+            lock (_lock)
+            {
+                if (Math.Abs(value - _gain) < 0.001) return;
+                _gain = value;
+                double t = (double)BytesWritten / _capture.WaveFormat.AverageBytesPerSecond;
+                var last = _gains[^1];
+                // пока ползунок тянут, отметки сливаются в одну (не чаще 4 раз в секунду)
+                if (t - last.Time < 0.25) _gains[^1] = last with { Gain = value };
+                else _gains.Add(new GainPoint(t, value));
+            }
+        }
+    }
+
     private readonly bool _isLoopback;
 
     private AudioCapture(WasapiCapture capture, WasapiOut? silence, string path, double volume)
@@ -85,7 +109,8 @@ public sealed class AudioCapture : IDisposable
         _isLoopback = capture is WasapiLoopbackCapture;
         _capture = capture;
         _silence = silence;
-        _volume = volume;
+        _gain = volume;
+        _gains.Add(new GainPoint(0, volume));
         FilePath = path;
         _file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read, 1 << 16);
         _capture.DataAvailable += OnData;
@@ -245,7 +270,7 @@ public sealed class AudioCapture : IDisposable
         {
             for (int i = 0; i + 3 < count; i += 16) peak = Math.Max(peak, Math.Abs(BitConverter.ToInt32(buf, i) / 2147483648f));
         }
-        return Math.Min(1f, peak * (float)_volume);
+        return Math.Min(1f, peak * (float)_gain);
     }
 
     /// <summary>Останавливает запись и возвращает описание дорожки.</summary>
@@ -261,8 +286,8 @@ public sealed class AudioCapture : IDisposable
         }
         try { _silence?.Stop(); } catch { }
         var wf = _capture.WaveFormat;
-        Log.Write($"Звук {System.IO.Path.GetFileName(FilePath)}: формат {wf}, пакетов {_packets}, от устройства {_deviceBytes} Б, дописано тишины {_filledBytes} Б, макс. уровень {_maxPeak:F3}, макс. пауза между пакетами {_maxPacketGapMs:F0} мс, ошибка {Error?.Message ?? "нет"}");
-        return new RawAudioTrack(FilePath, FfmpegFormat(wf), wf.SampleRate, wf.Channels, _startUtc ?? DateTime.UtcNow, _volume, ExtraFilter, IsMic);
+        Log.Write($"Звук {System.IO.Path.GetFileName(FilePath)}: громкость {string.Join(" → ", _gains.Select(g => $"{g.Gain:P0}@{g.Time:F1}с"))}, формат {wf}, пакетов {_packets}, от устройства {_deviceBytes} Б, дописано тишины {_filledBytes} Б, макс. уровень {_maxPeak:F3}, макс. пауза между пакетами {_maxPacketGapMs:F0} мс, ошибка {Error?.Message ?? "нет"}");
+        return new RawAudioTrack(FilePath, FfmpegFormat(wf), wf.SampleRate, wf.Channels, _startUtc ?? DateTime.UtcNow, _gains[0].Gain, ExtraFilter, IsMic, _gains.ToArray());
     }
 
     private static string FfmpegFormat(WaveFormat wf)
@@ -287,8 +312,8 @@ public sealed class AudioCapture : IDisposable
     }
 }
 
-/// <summary>Проверка микрофона до записи: показывает уровень с учётом выбранной чувствительности.</summary>
-public sealed class MicMonitor : IDisposable
+/// <summary>Показ уровня до записи (микрофон или звук компьютера) с учётом выбранной громкости.</summary>
+public sealed class LevelMonitor : IDisposable
 {
     private static readonly Guid FloatGuid = new("00000003-0000-0010-8000-00aa00389b71");
     private readonly WasapiCapture _capture;
@@ -304,10 +329,18 @@ public sealed class MicMonitor : IDisposable
         return p;
     }
 
-    public MicMonitor(string? deviceId)
+    public LevelMonitor(string? deviceId, bool loopback = false)
     {
-        var dev = AudioDevices.Get(deviceId, DataFlow.Capture) ?? throw new InvalidOperationException("Микрофон не найден.");
-        _capture = new WasapiCapture(dev, true, 30);
+        if (loopback)
+        {
+            var dev = AudioDevices.Get(deviceId, DataFlow.Render) ?? throw new InvalidOperationException("Устройство воспроизведения не найдено.");
+            _capture = new WasapiLoopbackCapture(dev);
+        }
+        else
+        {
+            var dev = AudioDevices.Get(deviceId, DataFlow.Capture) ?? throw new InvalidOperationException("Микрофон не найден.");
+            _capture = new WasapiCapture(dev, true, 30);
+        }
         _capture.DataAvailable += OnData;
     }
 

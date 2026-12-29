@@ -144,17 +144,15 @@ public static class FFmpeg
         for (int i = 0; i < tracks.Count; i++)
         {
             sb.Append($"[{firstInput + i}:a]aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo");
+            // обработка и громкость — до сдвига, чтобы время изменений громкости совпадало со временем в файле
+            if (!string.IsNullOrEmpty(tracks[i].ExtraFilter))
+                sb.Append(',').Append(tracks[i].ExtraFilter);
+            sb.Append(GainFilter(tracks[i], i));
             double off = offsetsSec[i];
             if (off > 0.001)
                 sb.Append($",atrim=start={off.ToString("0.000", Inv)},asetpts=PTS-STARTPTS");
             else if (off < -0.001)
                 sb.Append($",adelay=delays={((int)Math.Round(-off * 1000)).ToString(Inv)}:all=1");
-            if (!string.IsNullOrEmpty(tracks[i].ExtraFilter))
-                sb.Append(',').Append(tracks[i].ExtraFilter);
-            if (Math.Abs(t(i) - 1.0) > 0.001)
-                sb.Append($",volume={t(i).ToString("0.###", Inv)}");
-            if (t(i) > 1.001)
-                sb.Append(",alimiter=limit=0.97:level=0"); // защита от перегруза при усилении
             sb.Append($"[a{i}];");
         }
         int micIdx = -1;
@@ -167,7 +165,7 @@ public static class FFmpeg
             sb.Append($"[a{micIdx}]asplit=2[mic_mix][mic_sc0];[mic_sc0]apad[mic_sc];");
             sb.Append($"[a{sysIdx}]apad[sys_p];");
             sb.Append("[sys_p][mic_sc]sidechaincompress=threshold=0.02:ratio=10:attack=15:release=600:makeup=1[sys_duck];");
-            sb.Append("[mic_mix][sys_duck]amix=inputs=2:duration=first:normalize=0");
+            sb.Append("[mic_mix][sys_duck]amix=inputs=2:duration=first:normalize=0").Append(Limiter);
             sb.Append(pad ? ",apad[aout]" : "[aout]");
         }
         else if (tracks.Count == 1)
@@ -175,12 +173,34 @@ public static class FFmpeg
         else
         {
             for (int i = 0; i < tracks.Count; i++) sb.Append($"[a{i}]");
-            sb.Append($"amix=inputs={tracks.Count}:duration=longest:normalize=0");
+            sb.Append($"amix=inputs={tracks.Count}:duration=longest:normalize=0").Append(Limiter);
             sb.Append(pad ? ",apad[aout]" : "[aout]");
         }
         return sb.ToString();
+    }
 
-        double t(int i) => tracks[i].Volume;
+    // защита от перегруза при усилении и при сложении дорожек
+    private const string Limiter = ",alimiter=limit=0.97:level=0";
+
+    /// <summary>Громкость дорожки: постоянная или с изменениями, сделанными во время записи.</summary>
+    private static string GainFilter(RawAudioTrack t, int i)
+    {
+        var pts = t.Gains is { Count: > 0 } g ? g : new[] { new GainPoint(0, t.Volume) };
+        var sb = new StringBuilder();
+        if (pts.Count == 1)
+        {
+            if (Math.Abs(pts[0].Gain - 1.0) > 0.001)
+                sb.Append($",volume={pts[0].Gain.ToString("0.###", Inv)}");
+        }
+        else
+        {
+            sb.Append(",asendcmd=c='");
+            sb.Append(string.Join(";", pts.Skip(1).Select(p =>
+                $"{p.Time.ToString("0.000", Inv)} volume@g{i} volume {p.Gain.ToString("0.###", Inv)}")));
+            sb.Append($"',volume@g{i}=volume={pts[0].Gain.ToString("0.###", Inv)}:eval=frame");
+        }
+        if (pts.Any(p => p.Gain > 1.001)) sb.Append(Limiter);
+        return sb.ToString();
     }
 
     /// <summary>Сведение видеофрагмента со звуком (видео копируется без перекодирования).</summary>

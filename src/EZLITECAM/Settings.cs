@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace EzLiteCam;
 
@@ -36,9 +37,13 @@ public sealed class AppSettings
     public bool MicAutoGain { get; set; } = false;
     public bool RecordSystem { get; set; } = true;
     public string? SystemDeviceId { get; set; }
-    public double SystemVolume { get; set; } = 1.0;
-    public bool FollowWindowsVolume { get; set; } = true;   // звук ПК в записи как в колонках
-    public bool DuckSystemAudio { get; set; } = true;       // приглушать звук ПК, когда говорят в микрофон
+    public double SystemVolume { get; set; } = 1.0;     // 0..4 (до 400 %)
+    // С 2.4.0 обе опции по умолчанию выключены: из-за них музыка в записи была еле слышна.
+    // Новые имена в файле настроек, чтобы старое «включено» не перенеслось.
+    [JsonPropertyName("FollowWindowsVolume2")]
+    public bool FollowWindowsVolume { get; set; } = false;  // звук ПК в записи как в колонках
+    [JsonPropertyName("DuckSystemAudio2")]
+    public bool DuckSystemAudio { get; set; } = false;      // приглушать звук ПК, когда говорят в микрофон
     public int AudioBitrateKbps { get; set; } = 192;    // AAC в MP4
     public int Mp3BitrateKbps { get; set; } = 192;      // MP3 в режиме «Только звук»
 

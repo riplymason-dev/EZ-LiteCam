@@ -21,6 +21,14 @@ public abstract class RecorderBase
     public bool HasMic => Mic != null;
     public bool HasSys => Sys != null;
 
+    /// <summary>Громкость микрофона и звука компьютера прямо во время записи.</summary>
+    public void SetGains(double mic, double sys)
+    {
+        var m = Mic; var s = Sys;
+        if (m != null) m.Gain = mic;
+        if (s != null) s.Gain = sys;
+    }
+
     /// <summary>Вызывается (из любого потока), если запись прервалась сама.</summary>
     public event Action<string>? Failed;
 

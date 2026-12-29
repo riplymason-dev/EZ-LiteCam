@@ -38,7 +38,10 @@ public partial class MainWindow : Window
     private bool _closeAfterStop;
     private int _tick;
     private long _lastBytes;
-    private MicMonitor? _micTest;
+    private LevelMonitor? _micTest;
+    private LevelMonitor? _pvMic, _pvSys;   // показ уровней до записи
+    private readonly DispatcherTimer _levelTimer = new() { Interval = TimeSpan.FromMilliseconds(50) };
+    private double _micLv, _sysLv;
     private ClickHighlighter? _clicks;
     private readonly DispatcherTimer _micTimer = new() { Interval = TimeSpan.FromMilliseconds(60) };
     private double _micShown, _micHold;
@@ -50,6 +53,7 @@ public partial class MainWindow : Window
         _s = AppSettings.Load();
         _timer.Tick += OnTick;
         _micTimer.Tick += OnMicTick;
+        _levelTimer.Tick += OnLevelTick;
         MicTestMeter.SizeChanged += (_, _) => PlaceMicMarks();
         HkStart.Changed += OnHotkeyChanged;
         HkStop.Changed += OnHotkeyChanged;
@@ -202,9 +206,10 @@ public partial class MainWindow : Window
         MicVol.Value = Math.Clamp(_s.MicVolume, 0, 4);
         NoiseBox.SelectedIndex = Math.Clamp(_s.MicNoiseSuppression, 0, 3);
         AutoGainCheck.IsChecked = _s.MicAutoGain;
-        SysVol.Value = _s.SystemVolume;
+        SysVol.Value = Math.Clamp(_s.SystemVolume, 0, 4);
         FollowVolCheck.IsChecked = _s.FollowWindowsVolume;
         DuckCheck.IsChecked = _s.DuckSystemAudio;
+        SyncQuickPanel();
         AacBox.SelectedIndex = Math.Max(0, Array.IndexOf(AudioRates, _s.AudioBitrateKbps) is var a && a >= 0 ? a : 3);
         Mp3Box.SelectedIndex = Math.Max(0, Array.IndexOf(AudioRates, _s.Mp3BitrateKbps) is var b && b >= 0 ? b : 3);
 
@@ -471,7 +476,10 @@ public partial class MainWindow : Window
     {
         if (_loading) return;
         if (_micTest != null && (sender == MicBox || sender == MicCheck)) StopMicTest();
+        if (sender == MicCheck || sender == SysCheck) SyncQuickPanel();
         ReadUiToSettings();
+        if (_pvMic != null || _pvSys != null)
+            if (sender == MicCheck || sender == SysCheck || sender == MicBox || sender == SysBox || sender == FollowVolCheck) StartLevels();
         Recalc();
         _s.Save();
     }
@@ -497,8 +505,16 @@ public partial class MainWindow : Window
 
     private void OnVolChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
+        if (MicVol == null || SysVol == null || MicQuickVol == null || SysQuickVol == null) return;
+        MicQuickVol.Value = MicVol.Value;
+        SysQuickVol.Value = SysVol.Value;
         UpdateVolTexts();
-        if (_micTest != null && MicVol != null) _micTest.Gain = MicVol.Value;
+        if (_micTest != null) _micTest.Gain = MicVol.Value;
+        if (_pvMic != null) _pvMic.Gain = MicVol.Value;
+        if (_pvSys != null) _pvSys.Gain = SysVol.Value;
+        // громкость меняется прямо во время записи
+        _rec?.SetGains(MicVol.Value, SysVol.Value);
+        if (_toolbar != null && _rec != null) _toolbar.SetVolumes(_rec.HasMic, _rec.HasSys, MicVol.Value, SysVol.Value);
         if (_loading) return;
         ReadUiToSettings();
         _s.Save();
@@ -509,6 +525,111 @@ public partial class MainWindow : Window
         if (MicVolText == null || SysVolText == null) return;
         MicVolText.Text = $"{Math.Round(MicVol.Value * 100)}%";
         SysVolText.Text = $"{Math.Round(SysVol.Value * 100)}%";
+        if (MicQuickText == null || SysQuickText == null) return;
+        MicQuickText.Text = MicCheck.IsChecked == true ? MicVolText.Text : "выкл";
+        SysQuickText.Text = SysCheck.IsChecked == true ? SysVolText.Text : "выкл";
+    }
+
+    // ================== Пульт звука на главном экране ==================
+
+    private void SyncQuickPanel()
+    {
+        if (MicQuick == null) return;
+        MicQuick.IsChecked = MicCheck.IsChecked == true;
+        SysQuick.IsChecked = SysCheck.IsChecked == true;
+        MicQuickVol.Value = MicVol.Value;
+        SysQuickVol.Value = SysVol.Value;
+        MicQuickVol.Opacity = MicCheck.IsChecked == true ? 1 : 0.45;
+        SysQuickVol.Opacity = SysCheck.IsChecked == true ? 1 : 0.45;
+        UpdateVolTexts();
+    }
+
+    private void OnQuickToggle(object sender, RoutedEventArgs e)
+    {
+        // переключатели справа и на вкладке «Звук» — одно и то же
+        if (sender == MicQuick) MicCheck.IsChecked = MicQuick.IsChecked == true;
+        else SysCheck.IsChecked = SysQuick.IsChecked == true;
+    }
+
+    private void OnQuickVolChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (MicVol == null || SysVol == null || MicQuickVol == null || SysQuickVol == null) return;
+        if (sender == MicQuickVol) MicVol.Value = MicQuickVol.Value;
+        else SysVol.Value = SysQuickVol.Value;
+    }
+
+    private void OnLevelsClick(object sender, RoutedEventArgs e)
+    {
+        if (_pvMic != null || _pvSys != null) { StopLevels(); return; }
+        StartLevels();
+    }
+
+    /// <summary>Показ уровней до записи: те же источники и громкость, что попадут в запись.</summary>
+    private void StartLevels()
+    {
+        StopLevels();
+        ReadUiToSettings();
+        var errors = new List<string>();
+        if (_s.RecordMic)
+        {
+            try { _pvMic = new LevelMonitor(_s.MicDeviceId) { Gain = _s.MicVolume }; _pvMic.Start(); }
+            catch (Exception ex) { _pvMic?.Dispose(); _pvMic = null; errors.Add("микрофон: " + ex.Message); }
+        }
+        if (_s.RecordSystem)
+        {
+            try { _pvSys = new LevelMonitor(_s.SystemDeviceId, loopback: true) { Gain = _s.SystemVolume }; _pvSys.Start(); }
+            catch (Exception ex) { _pvSys?.Dispose(); _pvSys = null; errors.Add("звук компьютера: " + ex.Message); }
+        }
+        if (_pvMic == null && _pvSys == null)
+        {
+            SizeText.Text = errors.Count > 0 ? "⚠ Не удалось показать уровни" : "Включите микрофон или звук ПК";
+            if (errors.Count > 0) SizeText.ToolTip = string.Join("\n", errors);
+            return;
+        }
+        LevelsIcon.Stroke = (Brush)FindResource("Accent");
+        LevelsBtn.ToolTip = "Скрыть уровни звука";
+        SizeText.Text = "Показ уровней звука";
+        _levelTimer.Start();
+        Log.Write("Показ уровней до записи включён");
+    }
+
+    private void StopLevels()
+    {
+        bool was = _pvMic != null || _pvSys != null;
+        _pvMic?.Dispose(); _pvMic = null;
+        _pvSys?.Dispose(); _pvSys = null;
+        if (LevelsIcon == null) return;
+        LevelsIcon.Stroke = (Brush)FindResource("Text");
+        LevelsBtn.ToolTip = "Показать уровни звука до записи: включите музыку и скажите что-нибудь — полоски покажут, как громко это попадёт в запись. Громкость можно подстроить ползунками.";
+        if (was && _rec == null)
+        {
+            _levelTimer.Stop();
+            MicMeter.Value = SysMeter.Value = 0;
+            _micLv = _sysLv = 0;
+            SizeText.Text = "Готов к записи";
+        }
+    }
+
+    private void OnLevelTick(object? sender, EventArgs e)
+    {
+        double mic, sys;
+        if (_rec != null)
+        {
+            mic = _rec.HasMic ? _rec.MicLevel : 0;
+            sys = _rec.HasSys ? _rec.SysLevel : 0;
+        }
+        else
+        {
+            mic = _pvMic?.TakePeak() ?? 0;
+            sys = _pvSys?.TakePeak() ?? 0;
+        }
+        _micLv = Smooth(_micLv, ToMeter(mic));
+        _sysLv = Smooth(_sysLv, ToMeter(sys));
+        MicMeter.Value = _micLv;
+        SysMeter.Value = _sysLv;
+        _toolbar?.SetLevels(_micLv, _sysLv);
+
+        static double Smooth(double shown, double v) => v > shown ? v : Math.Max(v, shown - 0.03);
     }
 
     private void OnPlannedChanged(object sender, TextChangedEventArgs e)
@@ -675,7 +796,7 @@ public partial class MainWindow : Window
         try
         {
             ReadUiToSettings();
-            _micTest = new MicMonitor(_s.MicDeviceId) { Gain = _s.MicVolume };
+            _micTest = new LevelMonitor(_s.MicDeviceId) { Gain = _s.MicVolume };
             _micTest.Start();
             MicTestBtn.Content = "■  Остановить проверку";
             MicTestHint.Text = "Говорите обычным голосом. Если полоса редко доходит до белой отметки — прибавьте чувствительность; если загорается красным — убавьте.";
@@ -826,6 +947,7 @@ public partial class MainWindow : Window
     private async Task StartRecordingAsync()
     {
         StopMicTest();
+        StopLevels();
         ReadUiToSettings();
         _s.Save();
         bool audioOnly = _s.Mode == CaptureMode.AudioOnly;
@@ -886,7 +1008,10 @@ public partial class MainWindow : Window
         _toolbar = new RecordingToolbar();
         _toolbar.PauseClicked += () => OnPauseClick(this, new RoutedEventArgs());
         _toolbar.StopClicked += () => OnRecClick(this, new RoutedEventArgs());
+        _toolbar.VolumeChanged += (m, sv) => { MicVol.Value = m; SysVol.Value = sv; };
+        _toolbar.SetVolumes(_rec.HasMic, _rec.HasSys, MicVol.Value, SysVol.Value);
         _toolbar.Show();
+        _levelTimer.Start();
         if (_s.HideOnRecord) WindowState = WindowState.Minimized;
         UpdateRecordingUi();
     }
@@ -897,6 +1022,7 @@ public partial class MainWindow : Window
         var rec = _rec;
         SetState(State.Finishing);
         _timer.Stop();
+        _levelTimer.Stop();
         _clicks?.Dispose();
         _clicks = null;
         _toolbar?.Close();
@@ -950,6 +1076,8 @@ public partial class MainWindow : Window
             if (t.Content is UIElement el && Tabs.Items.IndexOf(t) != 1) el.IsEnabled = idle; // «Записи» доступны всегда
         RecBtn.IsEnabled = s is State.Idle or State.Countdown or State.Recording;
         PauseBtn.IsEnabled = s == State.Recording;
+        // включить/выключить источник можно только до записи, громкость — всегда
+        MicQuick.IsEnabled = SysQuick.IsEnabled = LevelsBtn.IsEnabled = idle;
         bool rec = s is State.Recording or State.Starting or State.Finishing;
         RecLabel.Visibility = rec ? Visibility.Collapsed : Visibility.Visible;
         StopIcon.Visibility = rec ? Visibility.Visible : Visibility.Collapsed;
@@ -965,6 +1093,7 @@ public partial class MainWindow : Window
         SizeText.ToolTip = "Текущий размер записываемых данных.";
         MicMeter.Value = 0;
         SysMeter.Value = 0;
+        _micLv = _sysLv = 0;
         PauseIcon.Data = Geometry.Parse("M0,0 H3 V12 H0 Z M7,0 H10 V12 H7 Z");
     }
 
@@ -987,8 +1116,6 @@ public partial class MainWindow : Window
         string size = FormatBytes(_lastBytes);
         if (!SizeText.Text.StartsWith("⚠") || _tick > 40)
             SizeText.Text = (_rec.IsPaused ? "Пауза · " : "Записано: ") + size;
-        MicMeter.Value = _rec.HasMic ? _rec.MicLevel : 0;
-        SysMeter.Value = _rec.HasSys ? _rec.SysLevel : 0;
         _toolbar?.Update(t, size, _rec.IsPaused);
     }
 
@@ -1010,6 +1137,7 @@ public partial class MainWindow : Window
             return;
         }
         StopMicTest();
+        StopLevels();
         ReadUiToSettings();
         _s.Save();
         var h = new WindowInteropHelper(this).Handle;

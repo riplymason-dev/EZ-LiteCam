@@ -55,7 +55,7 @@
         <Grid Grid.Row="1" Margin="0,0,0,14">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="300"/>
+                <ColumnDefinition Width="350"/>
             </Grid.ColumnDefinitions>
 
             <StackPanel Grid.Column="0" Margin="0,0,14,0">
@@ -106,58 +106,81 @@
                         </StackPanel>
                         <StackPanel x:Name="SourceAudio" Orientation="Horizontal" Visibility="Collapsed">
                             <TextBlock Style="{StaticResource MutedText}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="560"
-                                       Text="Будет записан звук с источников, включённых на вкладке «Звук». Видео не записывается."/>
+                                       Text="Будет записан звук с источников, включённых справа (микрофон и/или звук компьютера). Видео не записывается."/>
                         </StackPanel>
                     </Grid>
                 </Border>
             </StackPanel>
 
             <!-- Панель записи -->
-            <Border Grid.Column="1" Background="{StaticResource Panel}" CornerRadius="12" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="16,12">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                        <Button x:Name="RecBtn" Style="{StaticResource RecButton}" Width="86" Height="86" Click="OnRecClick"
+            <Border Grid.Column="1" Background="{StaticResource Panel}" CornerRadius="12" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="16,10">
+                <StackPanel VerticalAlignment="Center">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="RecBtn" Style="{StaticResource RecButton}" Width="76" Height="76" Click="OnRecClick" VerticalAlignment="Center"
                                 ToolTip="Начать запись (F9)">
                             <Grid>
                                 <TextBlock x:Name="RecLabel" Text="REC" FontWeight="Bold" FontSize="16" Foreground="White"/>
                                 <Rectangle x:Name="StopIcon" Width="22" Height="22" RadiusX="3" RadiusY="3" Fill="White" Visibility="Collapsed"/>
                             </Grid>
                         </Button>
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                        <TextBlock x:Name="TimerText" Text="00:00:00" FontSize="28" FontFamily="Consolas" FontWeight="SemiBold"/>
-                        <TextBlock x:Name="SizeText" Text="Готов к записи" Style="{StaticResource MutedText}" Margin="0,0,0,8" TextTrimming="CharacterEllipsis"
-                                   ToolTip="Текущий размер записываемых данных."/>
-                        <StackPanel Orientation="Horizontal">
-                            <Button x:Name="PauseBtn" Style="{StaticResource RoundButton}" Width="36" Height="36" Click="OnPauseClick" IsEnabled="False"
-                                    ToolTip="Пауза / продолжить (F10)">
-                                <Path x:Name="PauseIcon" Data="M0,0 H3 V12 H0 Z M7,0 H10 V12 H7 Z" Fill="{StaticResource Text}"/>
-                            </Button>
-                            <Button Style="{StaticResource RoundButton}" Width="36" Height="36" Margin="8,0,0,0" Click="OnOpenFolder"
-                                    ToolTip="Открыть папку с записями">
-                                <Path Data="M0,2 H5 L7,4 H14 V12 H0 Z" Stroke="{StaticResource Text}" StrokeThickness="1.4" StrokeLineJoin="Round"/>
-                            </Button>
+                        <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="TimerText" Text="00:00:00" FontSize="26" FontFamily="Consolas" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="SizeText" Text="Готов к записи" Style="{StaticResource MutedText}" Margin="0,0,0,6" TextTrimming="CharacterEllipsis"
+                                       ToolTip="Текущий размер записываемых данных."/>
+                            <StackPanel Orientation="Horizontal">
+                                <Button x:Name="PauseBtn" Style="{StaticResource RoundButton}" Width="34" Height="34" Click="OnPauseClick" IsEnabled="False"
+                                        ToolTip="Пауза / продолжить (F10)">
+                                    <Path x:Name="PauseIcon" Data="M0,0 H3 V12 H0 Z M7,0 H10 V12 H7 Z" Fill="{StaticResource Text}"/>
+                                </Button>
+                                <Button Style="{StaticResource RoundButton}" Width="34" Height="34" Margin="8,0,0,0" Click="OnOpenFolder"
+                                        ToolTip="Открыть папку с записями">
+                                    <Path Data="M0,2 H5 L7,4 H14 V12 H0 Z" Stroke="{StaticResource Text}" StrokeThickness="1.4" StrokeLineJoin="Round"/>
+                                </Button>
+                                <Button x:Name="LevelsBtn" Style="{StaticResource RoundButton}" Width="34" Height="34" Margin="8,0,0,0" Click="OnLevelsClick"
+                                        ToolTip="Показать уровни звука до записи: включите музыку и скажите что-нибудь — полоски покажут, как громко это попадёт в запись. Громкость можно подстроить ползунками.">
+                                    <Path x:Name="LevelsIcon" Data="M0,12 V8 M4,12 V3 M8,12 V6 M12,12 V0" Stroke="{StaticResource Text}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                </Button>
+                            </StackPanel>
                         </StackPanel>
-                        <Grid Margin="0,10,0,0" x:Name="Meters">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition/>
-                                <RowDefinition/>
-                            </Grid.RowDefinitions>
-                            <TextBlock Text="Микр." Style="{StaticResource MutedText}" FontSize="11" Margin="0,0,6,0"/>
-                            <ProgressBar x:Name="MicMeter" Grid.Column="1" Style="{StaticResource Meter}" ToolTip="Уровень микрофона во время записи"/>
-                            <TextBlock Grid.Row="1" Text="Комп." Style="{StaticResource MutedText}" FontSize="11" Margin="0,4,6,0"/>
-                            <ProgressBar x:Name="SysMeter" Grid.Row="1" Grid.Column="1" Margin="0,4,0,0" Style="{StaticResource Meter}" ToolTip="Уровень звука компьютера во время записи"/>
-                        </Grid>
-                    </StackPanel>
-                </Grid>
+                    </Grid>
+
+                    <!-- Пульт звука: вкл/выкл, громкость (можно менять во время записи), уровень -->
+                    <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="62"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="44"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition/>
+                            <RowDefinition/>
+                        </Grid.RowDefinitions>
+                        <CheckBox x:Name="MicQuick" Margin="0,2" Click="OnQuickToggle" VerticalAlignment="Center"
+                                  ToolTip="Записывать микрофон (ваш голос). Выключите, если пишете только музыку или звук с экрана."/>
+                        <TextBlock Grid.Column="1" Text="Микр." Margin="8,0,0,0" VerticalAlignment="Center" FontSize="12"/>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                            <Slider x:Name="MicQuickVol" Minimum="0" Maximum="4" SmallChange="0.05" LargeChange="0.25" ValueChanged="OnQuickVolChanged"
+                                    ToolTip="Громкость микрофона в записи (до 400%). Можно менять прямо во время записи."/>
+                            <ProgressBar x:Name="MicMeter" Style="{StaticResource Meter}" Height="5" Margin="0,1,0,0" ToolTip="Уровень микрофона"/>
+                        </StackPanel>
+                        <TextBlock x:Name="MicQuickText" Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"/>
+
+                        <CheckBox x:Name="SysQuick" Grid.Row="1" Margin="0,6,0,2" Click="OnQuickToggle" VerticalAlignment="Center"
+                                  ToolTip="Записывать звук компьютера: музыку, радио, видео, игры — всё, что слышно в колонках."/>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="Звук ПК" Margin="8,4,0,0" VerticalAlignment="Center" FontSize="12"/>
+                        <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,4,0,0" VerticalAlignment="Center">
+                            <Slider x:Name="SysQuickVol" Minimum="0" Maximum="4" SmallChange="0.05" LargeChange="0.25" ValueChanged="OnQuickVolChanged"
+                                    ToolTip="Громкость звука компьютера (музыки) в записи, до 400%. Можно менять прямо во время записи."/>
+                            <ProgressBar x:Name="SysMeter" Style="{StaticResource Meter}" Height="5" Margin="0,1,0,0" ToolTip="Уровень звука компьютера"/>
+                        </StackPanel>
+                        <TextBlock x:Name="SysQuickText" Grid.Row="1" Grid.Column="3" Margin="0,4,0,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"/>
+                    </Grid>
+                </StackPanel>
             </Border>
         </Grid>
 
@@ -349,12 +372,12 @@
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition/><ColumnDefinition Width="50"/></Grid.ColumnDefinitions>
                                 <TextBlock Text="Громкость" Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
-                                <Slider x:Name="SysVol" Grid.Column="1" Minimum="0" Maximum="2" SmallChange="0.05" LargeChange="0.1" ValueChanged="OnVolChanged"
-                                        ToolTip="Громкость звука компьютера в записи (100% — без изменений)."/>
+                                <Slider x:Name="SysVol" Grid.Column="1" Minimum="0" Maximum="4" SmallChange="0.05" LargeChange="0.25" ValueChanged="OnVolChanged"
+                                        ToolTip="Громкость звука компьютера в записи: 100% — как есть, до 400% — если музыка тихая. От перегруза защищает встроенный ограничитель."/>
                                 <TextBlock x:Name="SysVolText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                             </Grid>
                             <CheckBox x:Name="FollowVolCheck" Content="Учитывать громкость Windows" Margin="0,8,0,2" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"
-                                      ToolTip="Звук компьютера попадёт в запись с той же громкостью, что вы слышите в колонках: убавили громкость Windows — в записи тоже тише. Если выключить, звук пишется всегда на полной громкости."/>
+                                      ToolTip="Звук компьютера попадёт в запись с той же громкостью, что вы слышите в колонках: убавили громкость Windows — в записи тоже тише. Если выключить (рекомендуется), звук пишется на полной громкости независимо от ползунка Windows."/>
                             <CheckBox x:Name="DuckCheck" Content="Приглушать звук компьютера, когда я говорю" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"
                                       ToolTip="Пока вы говорите в микрофон, музыка и другие звуки компьютера в записи автоматически становятся тише, а в паузах возвращаются. Голос всегда хорошо слышно."/>
                         </StackPanel>

@@ -45,7 +45,10 @@ public static class SelfTest
                 {
                     var rec = new VideoRecorder(s, c.rect, c.enc, 6_000_000, outPath);
                     await rec.StartAsync();
-                    await Task.Delay(3000);
+                    await Task.Delay(1500);
+                    rec.SetGains(2.5, 0.5);   // громкость во время записи
+                    await Task.Delay(1500);
+                    rec.SetGains(1.0, 3.0);
                     if (c.pause)
                     {
                         await rec.PauseAsync();
@@ -71,7 +74,9 @@ public static class SelfTest
                 var s = new AppSettings { RecordMic = true, RecordSystem = true, MicNoiseSuppression = 2, DuckSystemAudio = true, FollowWindowsVolume = true };
                 var ar = new AudioRecorder(s, Path.Combine(dir, "audio_only.mp3"));
                 await ar.StartAsync();
-                await Task.Delay(3000);
+                await Task.Delay(1500);
+                ar.SetGains(3.0, 2.0);
+                await Task.Delay(1500);
                 var p = await ar.StopAsync(new Progress<string>(_ => { }));
                 R($"OK audio_only: {p} {new FileInfo(p).Length} bytes; streams: {await Probe(p)}");
             }

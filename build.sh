@@ -3,7 +3,7 @@
 # FFmpeg: положите ffmpeg-*-win64-gpl.zip в third_party/ или скрипт скачает свежую сборку BtbN.
 set -euo pipefail
 cd "$(dirname "$0")"
-VERSION="${VERSION:-2.3.0}"
+VERSION="${VERSION:-2.4.0}"
 rm -rf dist && mkdir -p dist/app third_party
 
 dotnet publish src/EZLITECAM/EZLITECAM.csproj -c Release -r win-x64 --self-contained true \

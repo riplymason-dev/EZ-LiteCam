@@ -27,8 +27,11 @@ public sealed class MonitorInfo
 }
 
 /// <summary>Описание записанного сырого аудиофайла (для передачи в FFmpeg).</summary>
-public sealed record RawAudioTrack(string Path, string FfmpegFormat, int SampleRate, int Channels, DateTime StartUtc, double Volume, string? ExtraFilter = null, bool IsMic = false)
+public sealed record RawAudioTrack(string Path, string FfmpegFormat, int SampleRate, int Channels, DateTime StartUtc, double Volume, string? ExtraFilter = null, bool IsMic = false, IReadOnlyList<GainPoint>? Gains = null)
 {
     public bool HasData => File.Exists(Path) && new FileInfo(Path).Length > 0;
 }
 
+
+/// <summary>С этого места дорожки (секунды от начала файла) действует громкость Gain.</summary>
+public readonly record struct GainPoint(double Time, double Gain);
