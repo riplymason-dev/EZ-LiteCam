@@ -11,7 +11,7 @@
     <AssemblyName>EZLITECAM</AssemblyName>
     <ApplicationIcon>Assets\ezlitecam.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>2.4.1</Version>
+    <Version>2.5.0</Version>
     <Product>EZ Lite Cam</Product>
     <Company>ARTEZ WEB Custom</Company>
     <Description>EZ Lite Cam — Screen &amp; Audio Recorder</Description>

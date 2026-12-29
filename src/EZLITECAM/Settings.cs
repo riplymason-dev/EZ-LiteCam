@@ -44,6 +44,7 @@ public sealed class AppSettings
     public bool FollowWindowsVolume { get; set; } = false;  // звук ПК в записи как в колонках
     [JsonPropertyName("DuckSystemAudio2")]
     public bool DuckSystemAudio { get; set; } = false;      // приглушать звук ПК, когда говорят в микрофон
+    public bool EchoCancel { get; set; } = false;           // убирать из микрофона звук колонок (эхоподавление)
     public int AudioBitrateKbps { get; set; } = 192;    // AAC в MP4
     public int Mp3BitrateKbps { get; set; } = 192;      // MP3 в режиме «Только звук»
 

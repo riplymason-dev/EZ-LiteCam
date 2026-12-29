@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:EzLiteCam"
-        Title="EZ Lite Cam" Width="1000" Height="720" MinWidth="900" MinHeight="640"
+        Title="EZ Lite Cam" Width="1040" Height="800" MinWidth="940" MinHeight="700"
         Background="{StaticResource Bg}" Foreground="{StaticResource Text}"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13" WindowStartupLocation="CenterScreen"
         Icon="pack://application:,,,/Assets/ezlitecam.ico"
@@ -149,37 +149,34 @@
                     </Grid>
 
                     <!-- Пульт звука: вкл/выкл, громкость (можно менять во время записи), уровень -->
-                    <Grid Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="62"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="44"/>
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition/>
-                            <RowDefinition/>
-                        </Grid.RowDefinitions>
-                        <CheckBox x:Name="MicQuick" Margin="0,2" Click="OnQuickToggle" VerticalAlignment="Center"
-                                  ToolTip="Записывать микрофон (ваш голос). Выключите, если пишете только музыку или звук с экрана."/>
-                        <TextBlock Grid.Column="1" Text="Микр." Margin="8,0,0,0" VerticalAlignment="Center" FontSize="12"/>
-                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                            <Slider x:Name="MicQuickVol" Minimum="0" Maximum="100" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="OnQuickVolChanged"
+                    <Border Background="{StaticResource Panel2}" CornerRadius="10" Padding="12,8,12,8" Margin="0,10,0,0">
+                        <StackPanel>
+                            <DockPanel>
+                                <TextBlock x:Name="MicQuickText" DockPanel.Dock="Right" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+                                           ToolTip="Громкость: 0 — тишина, 50 — как есть, 100 — максимум"/>
+                                <CheckBox x:Name="MicQuick" Margin="0" Click="OnQuickToggle" FontWeight="SemiBold" Content="🎙  Микрофон"
+                                          ToolTip="Записывать микрофон (ваш голос). Выключите, если записываете только музыку или звук с экрана."/>
+                            </DockPanel>
+                            <Slider x:Name="MicQuickVol" Margin="0,4,0,0" Minimum="0" Maximum="100" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="OnQuickVolChanged"
                                     ToolTip="Громкость микрофона в записи: 0 — тишина, 50 — как есть, 100 — максимум. Можно менять прямо во время записи."/>
-                            <ProgressBar x:Name="MicMeter" Style="{StaticResource Meter}" Height="5" Margin="0,1,0,0" ToolTip="Уровень микрофона"/>
-                        </StackPanel>
-                        <TextBlock x:Name="MicQuickText" Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"/>
+                            <ProgressBar x:Name="MicMeter" Style="{StaticResource Meter}" Height="7" Margin="0,3,0,0"
+                                         ToolTip="Уровень микрофона. Голос должен доходить примерно до 2/3 полосы; красный край — перегруз."/>
 
-                        <CheckBox x:Name="SysQuick" Grid.Row="1" Margin="0,6,0,2" Click="OnQuickToggle" VerticalAlignment="Center"
-                                  ToolTip="Записывать звук компьютера: музыку, радио, видео, игры — всё, что слышно в колонках."/>
-                        <TextBlock Grid.Row="1" Grid.Column="1" Text="Звук ПК" Margin="8,4,0,0" VerticalAlignment="Center" FontSize="12"/>
-                        <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,4,0,0" VerticalAlignment="Center">
-                            <Slider x:Name="SysQuickVol" Minimum="0" Maximum="100" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="OnQuickVolChanged"
+                            <DockPanel Margin="0,10,0,0">
+                                <TextBlock x:Name="SysQuickText" DockPanel.Dock="Right" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+                                           ToolTip="Громкость: 0 — тишина, 50 — как есть, 100 — максимум"/>
+                                <CheckBox x:Name="SysQuick" Margin="0" Click="OnQuickToggle" FontWeight="SemiBold" Content="🔊  Звук компьютера"
+                                          ToolTip="Записывать звук компьютера: музыку, радио, видео, игры — всё, что слышно в колонках."/>
+                            </DockPanel>
+                            <Slider x:Name="SysQuickVol" Margin="0,4,0,0" Minimum="0" Maximum="100" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="OnQuickVolChanged"
                                     ToolTip="Громкость звука компьютера (музыки) в записи: 0 — тишина, 50 — как есть, 100 — максимум. Можно менять прямо во время записи."/>
-                            <ProgressBar x:Name="SysMeter" Style="{StaticResource Meter}" Height="5" Margin="0,1,0,0" ToolTip="Уровень звука компьютера"/>
+                            <ProgressBar x:Name="SysMeter" Style="{StaticResource Meter}" Height="7" Margin="0,3,0,0"
+                                         ToolTip="Уровень звука компьютера, как он попадёт в запись."/>
+
+                            <CheckBox x:Name="EchoQuick" Margin="0,10,0,0" Click="OnQuickToggle" FontSize="12" Content="Убирать музыку колонок из микрофона"
+                                      ToolTip="Эхоподавление. Включите, если микрофон и колонки в одном корпусе (моноблок, ноутбук) и вы говорите под музыку без наушников: программа вычтет музыку из микрофона при сохранении."/>
                         </StackPanel>
-                        <TextBlock x:Name="SysQuickText" Grid.Row="1" Grid.Column="3" Margin="0,4,0,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"/>
-                    </Grid>
+                    </Border>
                 </StackPanel>
             </Border>
         </Grid>
@@ -324,79 +321,114 @@
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="30"/>
+                            <ColumnDefinition Width="16"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="ИСТОЧНИКИ" Style="{StaticResource SectionTitle}"/>
-                            <CheckBox x:Name="MicCheck" Content="Микрофон" FontWeight="SemiBold" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"
-                                      ToolTip="Записывать ваш голос с микрофона."/>
-                            <ComboBox x:Name="MicBox" Margin="0,6,0,6" SelectionChanged="OnAnySettingChanged" ToolTip="Какой микрофон использовать."/>
-                            <Grid Margin="0,0,0,8">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition/><ColumnDefinition Width="50"/></Grid.ColumnDefinitions>
-                                <TextBlock Text="Громкость" Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
-                                <Slider x:Name="MicVol" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="OnVolChanged"
+
+                        <!-- Микрофон -->
+                        <Border Grid.Column="0" Background="{StaticResource Panel}" CornerRadius="12" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="16,12" VerticalAlignment="Top">
+                            <StackPanel>
+                                <TextBlock Text="🎙  МИКРОФОН — ваш голос" Style="{StaticResource SectionTitle}"/>
+                                <CheckBox x:Name="MicCheck" Content="Записывать микрофон" FontWeight="SemiBold" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"
+                                          ToolTip="Записывать ваш голос с микрофона."/>
+                                <TextBlock Text="Устройство" Style="{StaticResource MutedText}" Margin="0,8,0,2"/>
+                                <ComboBox x:Name="MicBox" SelectionChanged="OnAnySettingChanged" ToolTip="Какой микрофон использовать."/>
+
+                                <DockPanel Margin="0,10,0,0">
+                                    <TextBlock x:Name="MicVolText" DockPanel.Dock="Right" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Громкость" Style="{StaticResource MutedText}"/>
+                                </DockPanel>
+                                <Slider x:Name="MicVol" Minimum="0" Maximum="100" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="OnVolChanged"
                                         ToolTip="Громкость микрофона: 0 — тишина, 50 — без изменений, 100 — максимум для тихих микрофонов. Громкий голос автоматически сжимается, чтобы не было перегруза и хрипа."/>
-                                <TextBlock x:Name="MicVolText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                            </Grid>
-                            <Grid Margin="0,0,0,8">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                <TextBlock Text="Шумоподавление" Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
-                                <ComboBox x:Name="NoiseBox" Grid.Column="1" SelectionChanged="OnAnySettingChanged"
+                                <TextBlock Text="0 — тишина · 50 — как есть · 100 — максимум" Style="{StaticResource MutedText}" FontSize="11"/>
+
+                                <Border Background="{StaticResource Panel2}" CornerRadius="10" Padding="12,10" Margin="0,10,0,0">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <Button x:Name="MicTestBtn" DockPanel.Dock="Left" Content="▶  Проверить микрофон" Click="OnMicTest" Padding="12,6"
+                                                    ToolTip="Включает микрофон без записи: говорите обычным голосом и смотрите на полосу. Ползунок «Громкость» можно двигать прямо во время проверки."/>
+                                            <TextBlock x:Name="MicTestDb" Text="—" FontFamily="Consolas" FontSize="15" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                        <Grid Margin="0,10,0,4" Height="14">
+                                            <ProgressBar x:Name="MicTestMeter" Style="{StaticResource Meter}" Height="14" Maximum="1"/>
+                                            <!-- отметки: -12 дБ (хорошо) и -3 дБ (перегруз) -->
+                                            <Canvas IsHitTestVisible="False">
+                                                <Rectangle x:Name="MarkGood" Width="2" Height="14" Fill="#AAFFFFFF"/>
+                                                <Rectangle x:Name="MarkClip" Width="2" Height="14" Fill="#CCEF4444"/>
+                                            </Canvas>
+                                        </Grid>
+                                        <TextBlock x:Name="MicTestHint" Style="{StaticResource MutedText}" TextWrapping="Wrap"
+                                                   Text="Нажмите «Проверить» и скажите несколько фраз. Хороший уровень — около белой отметки, красная — перегруз."/>
+                                    </StackPanel>
+                                </Border>
+
+                                <TextBlock Text="Шумоподавление" Style="{StaticResource MutedText}" Margin="0,12,0,2"/>
+                                <ComboBox x:Name="NoiseBox" SelectionChanged="OnAnySettingChanged"
                                           ToolTip="Убирает постоянный фоновый шум (вентилятор, улица, шипение) и гул электросети 50 Гц с гармониками. «Сильное» дополнительно приглушает звук в паузах между словами."/>
-                            </Grid>
-                            <Border Background="{StaticResource Panel2}" CornerRadius="10" Padding="12,10" Margin="0,0,0,10">
+                                <TextBlock Style="{StaticResource MutedText}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           Text="Убирает гул и шипение. Если голос звучит «рвано» — поставьте «Слабое» или выключите."/>
+
+                                <CheckBox x:Name="AutoGainCheck" Content="Автоусиление голоса" Margin="0,12,0,0" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"
+                                          ToolTip="Автоматически выравнивает громкость: тихая речь становится громче, громкая — не перегружает запись. Пока оно включено, ползунок громкости микрофона почти не влияет на итог."/>
+                                <TextBlock Style="{StaticResource MutedText}" FontSize="11" TextWrapping="Wrap" Margin="48,0,0,0"
+                                           Text="Выравнивает тихую и громкую речь. Пока включено, ползунок громкости почти не влияет."/>
+
+                                <CheckBox x:Name="EchoCheck" Content="Эхоподавление: убирать музыку колонок" Margin="0,12,0,0" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"
+                                          ToolTip="Программа вычитает из микрофона то, что играет в колонках (как в Zoom). Работает, когда записываются и микрофон, и звук компьютера."/>
+                                <TextBlock Style="{StaticResource MutedText}" FontSize="11" TextWrapping="Wrap" Margin="48,0,0,0"
+                                           Text="Для моноблока или ноутбука без наушников: музыка из колонок не попадёт в микрофон второй раз. Нужны оба источника — микрофон и звук компьютера. Сохранение займёт чуть дольше; в наушниках не нужно."/>
+                            </StackPanel>
+                        </Border>
+
+                        <StackPanel Grid.Column="2">
+                            <!-- Звук компьютера -->
+                            <Border Background="{StaticResource Panel}" CornerRadius="12" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="16,12">
                                 <StackPanel>
-                                    <DockPanel>
-                                        <Button x:Name="MicTestBtn" DockPanel.Dock="Left" Content="▶  Проверить микрофон" Click="OnMicTest" Padding="12,6"
-                                                ToolTip="Включает микрофон без записи: говорите обычным голосом и смотрите на полосу. Ползунок «Громкость» можно двигать прямо во время проверки."/>
-                                        <TextBlock x:Name="MicTestDb" Text="—" FontFamily="Consolas" FontSize="15" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                    <TextBlock Text="🔊  ЗВУК КОМПЬЮТЕРА — музыка, радио, видео" Style="{StaticResource SectionTitle}"/>
+                                    <CheckBox x:Name="SysCheck" Content="Записывать звук компьютера" FontWeight="SemiBold" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"
+                                              ToolTip="Записывать всё, что слышно в колонках/наушниках: видео, игры, звонки, музыку."/>
+                                    <TextBlock Text="Устройство воспроизведения" Style="{StaticResource MutedText}" Margin="0,8,0,2"/>
+                                    <ComboBox x:Name="SysBox" SelectionChanged="OnAnySettingChanged" ToolTip="С какого устройства воспроизведения снимать звук."/>
+
+                                    <DockPanel Margin="0,10,0,0">
+                                        <TextBlock x:Name="SysVolText" DockPanel.Dock="Right" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Громкость" Style="{StaticResource MutedText}"/>
                                     </DockPanel>
-                                    <Grid Margin="0,10,0,4" Height="14">
-                                        <ProgressBar x:Name="MicTestMeter" Style="{StaticResource Meter}" Height="14" Maximum="1"/>
-                                        <!-- отметки: -18 дБ (оптимум) и -3 дБ (перегруз) на шкале -60..0 дБ -->
-                                        <Canvas IsHitTestVisible="False">
-                                            <Rectangle x:Name="MarkGood" Width="2" Height="14" Fill="#AAFFFFFF"/>
-                                            <Rectangle x:Name="MarkClip" Width="2" Height="14" Fill="#CCEF4444"/>
-                                        </Canvas>
-                                    </Grid>
-                                    <TextBlock x:Name="MicTestHint" Style="{StaticResource MutedText}" TextWrapping="Wrap"
-                                               Text="Нажмите «Проверить» и скажите несколько фраз. Хороший уровень — около белой отметки, красная — перегруз."/>
+                                    <Slider x:Name="SysVol" Minimum="0" Maximum="100" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="OnVolChanged"
+                                            ToolTip="Громкость звука компьютера: 0 — тишина, 50 — как есть, 100 — максимум, если музыка тихая. Громкие места автоматически сжимаются без перегруза."/>
+                                    <TextBlock Text="0 — тишина · 50 — как есть · 100 — максимум" Style="{StaticResource MutedText}" FontSize="11"/>
+
+                                    <CheckBox x:Name="FollowVolCheck" Content="Учитывать громкость Windows" Margin="0,12,0,0" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"
+                                              ToolTip="Звук компьютера попадёт в запись с той же громкостью, что вы слышите в колонках. Если выключить (рекомендуется), звук пишется на полной громкости независимо от ползунка Windows."/>
+                                    <TextBlock Style="{StaticResource MutedText}" FontSize="11" TextWrapping="Wrap" Margin="48,0,0,0"
+                                               Text="Обычно выключено: тогда можно сделать колонки тише, а музыка в записи останется громкой."/>
+                                    <CheckBox x:Name="DuckCheck" Content="Приглушать музыку, когда я говорю" Margin="0,10,0,0" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"
+                                              ToolTip="Пока вы говорите в микрофон, музыка и другие звуки компьютера в записи автоматически становятся тише, а в паузах возвращаются."/>
+                                    <TextBlock Style="{StaticResource MutedText}" FontSize="11" TextWrapping="Wrap" Margin="48,0,0,0"
+                                               Text="Как у радиоведущего: голос поверх музыки, в паузах музыка снова громкая."/>
                                 </StackPanel>
                             </Border>
-                            <CheckBox x:Name="AutoGainCheck" Content="Автоусиление голоса" Margin="0,0,0,16" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"
-                                      ToolTip="Автоматически выравнивает громкость: тихая речь становится громче, громкая — не перегружает запись. Пока оно включено, ползунок громкости микрофона почти не влияет на итог."/>
-                            <CheckBox x:Name="SysCheck" Content="Звук компьютера" FontWeight="SemiBold" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"
-                                      ToolTip="Записывать всё, что слышно в колонках/наушниках: видео, игры, звонки, музыку."/>
-                            <ComboBox x:Name="SysBox" Margin="0,6,0,6" SelectionChanged="OnAnySettingChanged" ToolTip="С какого устройства воспроизведения снимать звук."/>
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition/><ColumnDefinition Width="50"/></Grid.ColumnDefinitions>
-                                <TextBlock Text="Громкость" Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
-                                <Slider x:Name="SysVol" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="OnVolChanged"
-                                        ToolTip="Громкость звука компьютера: 0 — тишина, 50 — как есть, 100 — максимум, если музыка тихая. Громкие места автоматически сжимаются без перегруза."/>
-                                <TextBlock x:Name="SysVolText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                            </Grid>
-                            <CheckBox x:Name="FollowVolCheck" Content="Учитывать громкость Windows" Margin="0,8,0,2" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"
-                                      ToolTip="Звук компьютера попадёт в запись с той же громкостью, что вы слышите в колонках: убавили громкость Windows — в записи тоже тише. Если выключить (рекомендуется), звук пишется на полной громкости независимо от ползунка Windows."/>
-                            <CheckBox x:Name="DuckCheck" Content="Приглушать звук компьютера, когда я говорю" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"
-                                      ToolTip="Пока вы говорите в микрофон, музыка и другие звуки компьютера в записи автоматически становятся тише, а в паузах возвращаются. Голос всегда хорошо слышно."/>
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="КАЧЕСТВО ЗВУКА" Style="{StaticResource SectionTitle}"/>
-                            <Grid Style="{StaticResource Row}">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                <TextBlock Text="Звук в видео (AAC)" Style="{StaticResource Label}"/>
-                                <ComboBox x:Name="AacBox" Grid.Column="1" SelectionChanged="OnAnySettingChanged"
-                                          ToolTip="Битрейт звука в MP4. 192 кбит/с — отличное качество для голоса и музыки."/>
-                            </Grid>
-                            <Grid Style="{StaticResource Row}">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                <TextBlock Text="Файл MP3" Style="{StaticResource Label}"/>
-                                <ComboBox x:Name="Mp3Box" Grid.Column="1" SelectionChanged="OnAnySettingChanged"
-                                          ToolTip="Битрейт MP3 в режиме «Только звук». 128 — компактно, 320 — максимальное качество."/>
-                            </Grid>
-                            <Button Content="Обновить список устройств" HorizontalAlignment="Left" Click="OnRefreshDevices" Margin="0,6,0,0"
-                                    ToolTip="Нажмите, если подключили новый микрофон или наушники."/>
+
+                            <!-- Качество -->
+                            <Border Background="{StaticResource Panel}" CornerRadius="12" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="16,12" Margin="0,16,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="КАЧЕСТВО ЗВУКА" Style="{StaticResource SectionTitle}"/>
+                                    <Grid Style="{StaticResource Row}">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="Звук в видео (AAC)" Style="{StaticResource Label}"/>
+                                        <ComboBox x:Name="AacBox" Grid.Column="1" SelectionChanged="OnAnySettingChanged"
+                                                  ToolTip="Битрейт звука в MP4. 192 кбит/с — отличное качество для голоса и музыки."/>
+                                    </Grid>
+                                    <Grid Style="{StaticResource Row}">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="Файл MP3" Style="{StaticResource Label}"/>
+                                        <ComboBox x:Name="Mp3Box" Grid.Column="1" SelectionChanged="OnAnySettingChanged"
+                                                  ToolTip="Битрейт MP3 в режиме «Только звук». 128 — компактно, 320 — максимальное качество."/>
+                                    </Grid>
+                                    <Button Content="Обновить список устройств" HorizontalAlignment="Left" Click="OnRefreshDevices"
+                                            ToolTip="Нажмите, если подключили новый микрофон или наушники."/>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                     </Grid>
                 </ScrollViewer>
