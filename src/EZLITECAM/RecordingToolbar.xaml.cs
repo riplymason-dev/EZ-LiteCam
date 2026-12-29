@@ -59,8 +59,8 @@ public partial class RecordingToolbar : Window
 
     private void UpdateTexts()
     {
-        MicText.Text = MicVol.IsEnabled ? $"{Math.Round(MicVol.Value * 100)}%" : "выкл";
-        SysText.Text = SysVol.IsEnabled ? $"{Math.Round(SysVol.Value * 100)}%" : "выкл";
+        MicText.Text = MicVol.IsEnabled ? $"{Math.Round(MicVol.Value)}" : "выкл";
+        SysText.Text = SysVol.IsEnabled ? $"{Math.Round(SysVol.Value)}" : "выкл";
     }
 
     private void OnVol(object sender, RoutedPropertyChangedEventArgs<double> e)

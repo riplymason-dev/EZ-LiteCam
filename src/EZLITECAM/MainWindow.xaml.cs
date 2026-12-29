@@ -203,10 +203,10 @@ public partial class MainWindow : Window
 
         MicCheck.IsChecked = _s.RecordMic;
         SysCheck.IsChecked = _s.RecordSystem;
-        MicVol.Value = Math.Clamp(_s.MicVolume, 0, 4);
+        MicVol.Value = VolScale.ToPos(_s.MicVolume);
         NoiseBox.SelectedIndex = Math.Clamp(_s.MicNoiseSuppression, 0, 3);
         AutoGainCheck.IsChecked = _s.MicAutoGain;
-        SysVol.Value = Math.Clamp(_s.SystemVolume, 0, 4);
+        SysVol.Value = VolScale.ToPos(_s.SystemVolume);
         FollowVolCheck.IsChecked = _s.FollowWindowsVolume;
         DuckCheck.IsChecked = _s.DuckSystemAudio;
         SyncQuickPanel();
@@ -243,10 +243,10 @@ public partial class MainWindow : Window
         _s.RecordSystem = SysCheck.IsChecked == true;
         _s.MicDeviceId = (MicBox.SelectedItem as AudioDeviceItem)?.Id;
         _s.SystemDeviceId = (SysBox.SelectedItem as AudioDeviceItem)?.Id;
-        _s.MicVolume = Math.Round(MicVol.Value, 2);
+        _s.MicVolume = Math.Round(MicGain, 4);
         _s.MicNoiseSuppression = Math.Max(0, NoiseBox.SelectedIndex);
         _s.MicAutoGain = AutoGainCheck.IsChecked == true;
-        _s.SystemVolume = Math.Round(SysVol.Value, 2);
+        _s.SystemVolume = Math.Round(SysGain, 4);
         _s.FollowWindowsVolume = FollowVolCheck.IsChecked == true;
         _s.DuckSystemAudio = DuckCheck.IsChecked == true;
         _s.AudioBitrateKbps = AudioRates[Math.Max(0, AacBox.SelectedIndex)];
@@ -503,17 +503,20 @@ public partial class MainWindow : Window
         _s.Save();
     }
 
+    private double MicGain => VolScale.ToGain(MicVol.Value);
+    private double SysGain => VolScale.ToGain(SysVol.Value);
+
     private void OnVolChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (MicVol == null || SysVol == null || MicQuickVol == null || SysQuickVol == null) return;
         MicQuickVol.Value = MicVol.Value;
         SysQuickVol.Value = SysVol.Value;
         UpdateVolTexts();
-        if (_micTest != null) _micTest.Gain = MicVol.Value;
-        if (_pvMic != null) _pvMic.Gain = MicVol.Value;
-        if (_pvSys != null) _pvSys.Gain = SysVol.Value;
+        if (_micTest != null) _micTest.Gain = MicGain;
+        if (_pvMic != null) _pvMic.Gain = MicGain;
+        if (_pvSys != null) _pvSys.Gain = SysGain;
         // громкость меняется прямо во время записи
-        _rec?.SetGains(MicVol.Value, SysVol.Value);
+        _rec?.SetGains(MicGain, SysGain);
         if (_toolbar != null && _rec != null) _toolbar.SetVolumes(_rec.HasMic, _rec.HasSys, MicVol.Value, SysVol.Value);
         if (_loading) return;
         ReadUiToSettings();
@@ -523,8 +526,8 @@ public partial class MainWindow : Window
     private void UpdateVolTexts()
     {
         if (MicVolText == null || SysVolText == null) return;
-        MicVolText.Text = $"{Math.Round(MicVol.Value * 100)}%";
-        SysVolText.Text = $"{Math.Round(SysVol.Value * 100)}%";
+        MicVolText.Text = $"{Math.Round(MicVol.Value)}";
+        SysVolText.Text = $"{Math.Round(SysVol.Value)}";
         if (MicQuickText == null || SysQuickText == null) return;
         MicQuickText.Text = MicCheck.IsChecked == true ? MicVolText.Text : "выкл";
         SysQuickText.Text = SysCheck.IsChecked == true ? SysVolText.Text : "выкл";
@@ -777,10 +780,10 @@ public partial class MainWindow : Window
 
     private static double ToMeter(double peak)
     {
-        // шкала −60…0 дБ
-        if (peak <= 0.001) return 0;
+        // шкала −40…0 дБ: тихий звук выглядит тихим, полоса до середины — уже мало
+        if (peak <= 0.0001) return 0;
         double db = 20 * Math.Log10(peak);
-        return Math.Clamp((db + 60) / 60, 0, 1);
+        return Math.Clamp((db + 40) / 40, 0, 1);
     }
 
     private void PlaceMicMarks()
@@ -799,7 +802,7 @@ public partial class MainWindow : Window
             _micTest = new LevelMonitor(_s.MicDeviceId) { Gain = _s.MicVolume };
             _micTest.Start();
             MicTestBtn.Content = "■  Остановить проверку";
-            MicTestHint.Text = "Говорите обычным голосом. Если полоса редко доходит до белой отметки — прибавьте чувствительность; если загорается красным — убавьте.";
+            MicTestHint.Text = "Говорите обычным голосом. Если полоса редко доходит до белой отметки — прибавьте громкость; если загорается красным — убавьте.";
             _micTimer.Start();
             Log.Write("Проверка микрофона включена");
         }

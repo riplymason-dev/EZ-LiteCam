@@ -164,8 +164,8 @@
                                   ToolTip="Записывать микрофон (ваш голос). Выключите, если пишете только музыку или звук с экрана."/>
                         <TextBlock Grid.Column="1" Text="Микр." Margin="8,0,0,0" VerticalAlignment="Center" FontSize="12"/>
                         <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                            <Slider x:Name="MicQuickVol" Minimum="0" Maximum="4" SmallChange="0.05" LargeChange="0.25" ValueChanged="OnQuickVolChanged"
-                                    ToolTip="Громкость микрофона в записи (до 400%). Можно менять прямо во время записи."/>
+                            <Slider x:Name="MicQuickVol" Minimum="0" Maximum="100" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="OnQuickVolChanged"
+                                    ToolTip="Громкость микрофона в записи: 0 — тишина, 50 — как есть, 100 — максимум. Можно менять прямо во время записи."/>
                             <ProgressBar x:Name="MicMeter" Style="{StaticResource Meter}" Height="5" Margin="0,1,0,0" ToolTip="Уровень микрофона"/>
                         </StackPanel>
                         <TextBlock x:Name="MicQuickText" Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"/>
@@ -174,8 +174,8 @@
                                   ToolTip="Записывать звук компьютера: музыку, радио, видео, игры — всё, что слышно в колонках."/>
                         <TextBlock Grid.Row="1" Grid.Column="1" Text="Звук ПК" Margin="8,4,0,0" VerticalAlignment="Center" FontSize="12"/>
                         <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,4,0,0" VerticalAlignment="Center">
-                            <Slider x:Name="SysQuickVol" Minimum="0" Maximum="4" SmallChange="0.05" LargeChange="0.25" ValueChanged="OnQuickVolChanged"
-                                    ToolTip="Громкость звука компьютера (музыки) в записи, до 400%. Можно менять прямо во время записи."/>
+                            <Slider x:Name="SysQuickVol" Minimum="0" Maximum="100" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="OnQuickVolChanged"
+                                    ToolTip="Громкость звука компьютера (музыки) в записи: 0 — тишина, 50 — как есть, 100 — максимум. Можно менять прямо во время записи."/>
                             <ProgressBar x:Name="SysMeter" Style="{StaticResource Meter}" Height="5" Margin="0,1,0,0" ToolTip="Уровень звука компьютера"/>
                         </StackPanel>
                         <TextBlock x:Name="SysQuickText" Grid.Row="1" Grid.Column="3" Margin="0,4,0,0" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"/>
@@ -334,9 +334,9 @@
                             <ComboBox x:Name="MicBox" Margin="0,6,0,6" SelectionChanged="OnAnySettingChanged" ToolTip="Какой микрофон использовать."/>
                             <Grid Margin="0,0,0,8">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition/><ColumnDefinition Width="50"/></Grid.ColumnDefinitions>
-                                <TextBlock Text="Чувствительность" Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
-                                <Slider x:Name="MicVol" Grid.Column="1" Minimum="0" Maximum="4" SmallChange="0.05" LargeChange="0.25" ValueChanged="OnVolChanged"
-                                        ToolTip="Чувствительность микрофона: 100% — без изменений, до 400% — для тихих микрофонов. От перегруза защищает встроенный ограничитель."/>
+                                <TextBlock Text="Громкость" Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
+                                <Slider x:Name="MicVol" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="OnVolChanged"
+                                        ToolTip="Громкость микрофона: 0 — тишина, 50 — без изменений, 100 — максимум для тихих микрофонов. Громкий голос автоматически сжимается, чтобы не было перегруза и хрипа."/>
                                 <TextBlock x:Name="MicVolText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                             </Grid>
                             <Grid Margin="0,0,0,8">
@@ -349,7 +349,7 @@
                                 <StackPanel>
                                     <DockPanel>
                                         <Button x:Name="MicTestBtn" DockPanel.Dock="Left" Content="▶  Проверить микрофон" Click="OnMicTest" Padding="12,6"
-                                                ToolTip="Включает микрофон без записи: говорите обычным голосом и смотрите на полосу. Ползунок «Чувствительность» можно двигать прямо во время проверки."/>
+                                                ToolTip="Включает микрофон без записи: говорите обычным голосом и смотрите на полосу. Ползунок «Громкость» можно двигать прямо во время проверки."/>
                                         <TextBlock x:Name="MicTestDb" Text="—" FontFamily="Consolas" FontSize="15" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                     </DockPanel>
                                     <Grid Margin="0,10,0,4" Height="14">
@@ -365,15 +365,15 @@
                                 </StackPanel>
                             </Border>
                             <CheckBox x:Name="AutoGainCheck" Content="Автоусиление голоса" Margin="0,0,0,16" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"
-                                      ToolTip="Автоматически выравнивает громкость: тихая речь становится громче, громкая — не перегружает запись."/>
+                                      ToolTip="Автоматически выравнивает громкость: тихая речь становится громче, громкая — не перегружает запись. Пока оно включено, ползунок громкости микрофона почти не влияет на итог."/>
                             <CheckBox x:Name="SysCheck" Content="Звук компьютера" FontWeight="SemiBold" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"
                                       ToolTip="Записывать всё, что слышно в колонках/наушниках: видео, игры, звонки, музыку."/>
                             <ComboBox x:Name="SysBox" Margin="0,6,0,6" SelectionChanged="OnAnySettingChanged" ToolTip="С какого устройства воспроизведения снимать звук."/>
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition/><ColumnDefinition Width="50"/></Grid.ColumnDefinitions>
                                 <TextBlock Text="Громкость" Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
-                                <Slider x:Name="SysVol" Grid.Column="1" Minimum="0" Maximum="4" SmallChange="0.05" LargeChange="0.25" ValueChanged="OnVolChanged"
-                                        ToolTip="Громкость звука компьютера в записи: 100% — как есть, до 400% — если музыка тихая. От перегруза защищает встроенный ограничитель."/>
+                                <Slider x:Name="SysVol" Grid.Column="1" Minimum="0" Maximum="100" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="OnVolChanged"
+                                        ToolTip="Громкость звука компьютера: 0 — тишина, 50 — как есть, 100 — максимум, если музыка тихая. Громкие места автоматически сжимаются без перегруза."/>
                                 <TextBlock x:Name="SysVolText" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                             </Grid>
                             <CheckBox x:Name="FollowVolCheck" Content="Учитывать громкость Windows" Margin="0,8,0,2" Checked="OnAnySettingChanged" Unchecked="OnAnySettingChanged"

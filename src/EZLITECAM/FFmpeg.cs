@@ -144,10 +144,13 @@ public static class FFmpeg
         for (int i = 0; i < tracks.Count; i++)
         {
             sb.Append($"[{firstInput + i}:a]aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo");
-            // обработка и громкость — до сдвига, чтобы время изменений громкости совпадало со временем в файле
+            // громкость и обработка — до сдвига, чтобы время изменений громкости совпадало со временем в файле.
+            // Громкость — первой: шумоподавление и шумовой порог работают уже с нормальным уровнем голоса
+            // (иначе тихий микрофон «съедался» вместе с шумом и голос становился рваным).
+            sb.Append(GainFilter(tracks[i], i));
             if (!string.IsNullOrEmpty(tracks[i].ExtraFilter))
                 sb.Append(',').Append(tracks[i].ExtraFilter);
-            sb.Append(GainFilter(tracks[i], i));
+            sb.Append(Dynamics(tracks[i]));
             double off = offsetsSec[i];
             if (off > 0.001)
                 sb.Append($",atrim=start={off.ToString("0.000", Inv)},asetpts=PTS-STARTPTS");
@@ -199,8 +202,19 @@ public static class FFmpeg
                 $"{p.Time.ToString("0.000", Inv)} volume@g{i} volume {p.Gain.ToString("0.###", Inv)}")));
             sb.Append($"',volume@g{i}=volume={pts[0].Gain.ToString("0.###", Inv)}:eval=frame");
         }
-        if (pts.Any(p => p.Gain > 1.001)) sb.Append(Limiter);
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// Мягкое сжатие громких мест вместо жёсткого среза: при большой громкости запись действительно
+    /// становится громче, а не упирается в ограничитель (раньше 300 % и 400 % звучали одинаково).
+    /// </summary>
+    private static string Dynamics(RawAudioTrack t)
+    {
+        bool boosted = (t.Gains is { Count: > 0 } g ? g.Any(p => p.Gain > 1.001) : t.Volume > 1.001);
+        if (t.IsMic)
+            return ",acompressor=threshold=0.125:ratio=3:attack=8:release=200:knee=4:makeup=2" + Limiter;
+        return boosted ? ",acompressor=threshold=0.35:ratio=2:attack=10:release=250:knee=4" + Limiter : "";
     }
 
     /// <summary>Сведение видеофрагмента со звуком (видео копируется без перекодирования).</summary>
@@ -236,7 +250,8 @@ public static class FFmpeg
             // срезаем гул сети 50 Гц и низкочастотный шум, затем спектральное шумоподавление
             parts.Add("highpass=f=90:poles=2");
             parts.Add($"afftdn=nr={nr}:nf=-45:tn=1");
-            if (noise >= 3) parts.Add("agate=threshold=0.008:ratio=3:attack=5:release=200");
+            // мягкий порог в паузах: низкий порог и плавное закрытие, чтобы не обрывать окончания слов
+            if (noise >= 3) parts.Add("agate=threshold=0.004:ratio=2:attack=10:release=350");
         }
         if (autoGain) parts.Add("dynaudnorm=f=250:g=15:m=12:p=0.9");
         return parts.Count == 0 ? null : string.Join(",", parts);

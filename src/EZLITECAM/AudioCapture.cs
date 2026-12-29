@@ -88,7 +88,7 @@ public sealed class AudioCapture : IDisposable
         get => _gain;
         set
         {
-            value = Math.Clamp(value, 0, 4);
+            value = Math.Clamp(value, 0, VolScale.MaxGain);
             lock (_lock)
             {
                 if (Math.Abs(value - _gain) < 0.001) return;

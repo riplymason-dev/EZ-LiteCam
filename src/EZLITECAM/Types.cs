@@ -35,3 +35,19 @@ public sealed record RawAudioTrack(string Path, string FfmpegFormat, int SampleR
 
 /// <summary>С этого места дорожки (секунды от начала файла) действует громкость Gain.</summary>
 public readonly record struct GainPoint(double Time, double Gain);
+
+/// <summary>
+/// Понятная шкала громкости 0–100: 0 — тишина, 50 — как есть (без изменений), 100 — максимум (+18 дБ).
+/// Шаг в децибелах, поэтому каждое деление слышно одинаково.
+/// </summary>
+public static class VolScale
+{
+    public const double DbPerStep = 0.36;   // (100 − 50) × 0,36 = +18 дБ
+    public const double MaxGain = 7.95;
+
+    public static double ToGain(double pos) =>
+        pos <= 0.5 ? 0 : Math.Pow(10, (Math.Clamp(pos, 0, 100) - 50) * DbPerStep / 20);
+
+    public static double ToPos(double gain) =>
+        gain <= 0.0001 ? 0 : Math.Clamp(Math.Round(50 + 20 * Math.Log10(gain) / DbPerStep), 1, 100);
+}

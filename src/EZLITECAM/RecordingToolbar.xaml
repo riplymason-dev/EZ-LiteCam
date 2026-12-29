@@ -36,13 +36,13 @@
             </Grid.RowDefinitions>
             <TextBlock x:Name="MicLabel" Text="Микр." FontSize="12" VerticalAlignment="Center"/>
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                <Slider x:Name="MicVol" Minimum="0" Maximum="4" SmallChange="0.05" LargeChange="0.25" ValueChanged="OnVol" MinWidth="170"/>
+                <Slider x:Name="MicVol" Minimum="0" Maximum="100" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="OnVol" MinWidth="170"/>
                 <ProgressBar x:Name="MicMeter" Style="{StaticResource Meter}" Height="4"/>
             </StackPanel>
             <TextBlock x:Name="MicText" Grid.Column="2" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center"/>
             <TextBlock x:Name="SysLabel" Grid.Row="1" Text="Звук ПК" FontSize="12" VerticalAlignment="Center" Margin="0,6,0,0"/>
             <StackPanel Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" Margin="0,6,0,0">
-                <Slider x:Name="SysVol" Minimum="0" Maximum="4" SmallChange="0.05" LargeChange="0.25" ValueChanged="OnVol" MinWidth="170"/>
+                <Slider x:Name="SysVol" Minimum="0" Maximum="100" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="OnVol" MinWidth="170"/>
                 <ProgressBar x:Name="SysMeter" Style="{StaticResource Meter}" Height="4"/>
             </StackPanel>
             <TextBlock x:Name="SysText" Grid.Row="1" Grid.Column="2" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,6,0,0"/>
