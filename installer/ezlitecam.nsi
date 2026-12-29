@@ -9,7 +9,7 @@ ManifestDPIAware true
 !define DISPNAME "EZ Lite Cam"
 !define PUBLISHER "ARTEZ WEB Custom"
 !ifndef VERSION
-  !define VERSION "2.5.0"
+  !define VERSION "2.5.1"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "../dist/app"

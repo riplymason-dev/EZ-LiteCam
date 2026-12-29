@@ -144,17 +144,36 @@ public static class FFmpeg
         int mi = -1, si = -1;
         for (int i = 0; i < tracks.Count; i++) { if (tracks[i].IsMic) mi = i; else si = i; }
         bool echo = aec && mi >= 0 && si >= 0 && tracks.Count == 2;
+        double d = 0;
         if (echo)
         {
             // Эхоподавление: адаптивный фильтр (NLMS) учится, как музыка из колонок звучит в микрофоне,
-            // и вычитает её. Опорный сигнал — чистый звук компьютера, выровненный по времени микрофона
-            // с запасом 40 мс (звук из колонок приходит в микрофон позже). Фильтр 256 мс при 24 кГц.
-            double d = offsetsSec[si] - offsetsSec[mi] + 0.04;
+            // и вычитает её. Опорный сигнал — чистый звук компьютера. Задержку «колонки → микрофон»
+            // измеряем по самой записи: по меткам времени она известна лишь примерно, а опоздавший
+            // опорный сигнал фильтр вычесть не может и сам добавляет эхо.
+            double d0 = offsetsSec[si] - offsetsSec[mi];
+            var est = EchoAlign.Estimate(tracks[mi], tracks[si], d0);
+            if (est is { Found: true })
+            {
+                // 10 мс запаса до прихода эха, дальше фильтр покрывает ~160 мс отражений комнаты
+                d = d0 - est.Delay + 0.01;
+                Log.Write($"Эхоподавление: эхо найдено, задержка {est.Delay * 1000:F1} мс, уверенность {est.Confidence:F1}");
+            }
+            else
+            {
+                echo = false;
+                Log.Write(est == null
+                    ? "Эхоподавление: задержку измерить не удалось — микрофон без изменений"
+                    : $"Эхоподавление: эха колонок в микрофоне не найдено (уверенность {est.Confidence:F1}) — микрофон без изменений");
+            }
+        }
+        if (echo)
+        {
             sb.Append($"[{firstInput + si}:a]asplit=2[sys_in][sys_ref0];");
             sb.Append("[sys_ref0]aresample=24000,aformat=sample_fmts=fltp:sample_rates=24000:channel_layouts=mono");
             sb.Append(Shift(d)).Append(",apad[sys_ref];");
             sb.Append($"[{firstInput + mi}:a]aresample=24000,aformat=sample_fmts=fltp:sample_rates=24000:channel_layouts=mono[mic_d];");
-            sb.Append("[sys_ref][mic_d]anlms=order=6144:mu=0.3:eps=1:out_mode=o[mic_in];"); // out_mode=o — сигнал микрофона за вычетом эха
+            sb.Append("[sys_ref][mic_d]anlms=order=4096:mu=0.2:eps=1:out_mode=o[mic_in];"); // out_mode=o — сигнал микрофона за вычетом эха
         }
         for (int i = 0; i < tracks.Count; i++)
         {
